@@ -6,7 +6,7 @@ A RuneLite sidebar for Construction and Sailing recipes, saved projects, combine
 
 The version appears in the header's upper-right corner. Use **Info → Suggestions & bug reports** to open [the feedback forms](https://github.com/jasondev92-ops/build-planner/issues/new/choose).
 
-**Validation:** Java 11 bytecode compiled against RuneLite 1.13.10; 90 automated tests pass (0.1.11-beta, including the new sidebar, the on-screen checklist and the update message). All 33 source upgrade totals match the planner's expanded requirements; all 326 material names have bank-item mappings. 649 entries have named game-icon mappings; 272 explicitly show “Image not yet verified”. The previously tested features remain, but this expanded catalogue still needs live-game acceptance testing. Available in the RuneLite Plugin Hub following review of the initial release.
+**Validation:** Java 11 bytecode compiled against RuneLite 1.13.10; 92 automated tests pass (0.1.11-beta, including the new sidebar, the on-screen checklist and the update message). All 33 source upgrade totals match the planner's expanded requirements; all 326 material names have bank-item mappings. 649 entries have named game-icon mappings; 272 explicitly show “Image not yet verified”. The previously tested features remain, but this expanded catalogue still needs live-game acceptance testing. Available in the RuneLite Plugin Hub following review of the initial release.
 
 ## Changes in 0.1.11
 A visual redesign of the sidebar, built from the approved four-tab mockup. No saved data or settings change.
@@ -16,7 +16,8 @@ A visual redesign of the sidebar, built from the approved four-tab mockup. No sa
 - **Plan:** room filter with "N builds · N done", then one card per build: picture, name ×amount, and a subtitle (room, "Upgrade · build X first", "Includes earlier upgrades" or "✓ Built"). **− / +** change the amount (click the number to type one), **✓ Mark built** / **Undo**, and **✕** removes the card. Built cards start folded; the arrow folds any card.
 - **List:** **Automatic / Manual** switch; a summary card with the checklist's progress bar, "N short" or "All ready", "≈ X gp to buy", **Copy list** and **Show in bank** (switches the existing Automatic bank highlighting setting). Before the bank is seen, one banner says to open it. Each material row shows its picture, bank and inventory counts, price, and have / need in the checklist colours; Manual mode adds **Set amount** and **Have all**. The copied shopping list keeps its full wording.
 - **Info:** What's new for this version first, with **Earlier versions** folded; short help topics that open one at a time; **Suggestions & bug reports**; catalogue details moved to the last topic.
-- Update message for 0.1.11 lists the new look, keeps the **Turn on checklist** button, and mentions Gathering Goals under Coming next.
+- **Keyboard:** the tabs and the two switches can be reached with Tab (orange outline) and changed with the arrow keys.
+- Update message for 0.1.11 lists the new look, keeps the **Turn on checklist** button, and says XP planning is coming next.
 
 ## Changes in 0.1.10
 - Optional box over the game showing the selected project: builds done, overall material progress, each material with its item picture and have/need amount, and the estimated cost still to buy. Off by default; turn on **Show checklist** under **On-screen checklist** in Build Planner's settings.

@@ -105,6 +105,8 @@ public class UpdateNoticeTest
         assertTrue(text.contains("off by default"));
         assertTrue(text.contains("on-screen checklist"));
         assertTrue(text.contains("Coming next"));
+        assertTrue(text.contains("XP planning"));
+        assertFalse("Separate plugins are not announced here", text.contains("Gathering Goals"));
         assertTrue(text.contains("Info tab"));
         assertTrue(text.contains("GitHub"));
         assertTrue("Changelog names the same version", ReleaseInfo.changes().startsWith(ReleaseInfo.version()));

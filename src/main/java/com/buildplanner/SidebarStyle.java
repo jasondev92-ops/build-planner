@@ -123,11 +123,20 @@ final class SidebarStyle
                 option.setFont(small()); option.setOpaque(true);
                 option.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
                 option.addMouseListener(new MouseAdapter() {
-                    @Override public void mousePressed(MouseEvent e) { select(label); }
+                    @Override public void mousePressed(MouseEvent e) { select(label); Segmented.this.requestFocusInWindow(); }
                 });
                 options.add(option); add(option);
             }
             select(labels[0]);
+            arrowKeys(this, () -> step(-1), () -> step(1));
+            focusOutline(this, LINE);
+        }
+        private void step(int by)
+        {
+            int at = 0;
+            for (int i = 0; i < options.size(); i++) if (options.get(i).getText().equals(value)) at = i;
+            int next = Math.max(0, Math.min(options.size() - 1, at + by));
+            select(options.get(next).getText());
         }
         void onChange(Consumer<String> listener) { listeners.add(listener); }
         String value() { return value; }
@@ -143,6 +152,38 @@ final class SidebarStyle
             }
             if (changed) listeners.forEach(l -> l.accept(label));
         }
+    }
+
+    /**
+     * Keyboard use for mouse-style controls: the component takes Tab focus, and Left/Right
+     * (or Up/Down) run the given actions. A click also gives it focus.
+     */
+    static void arrowKeys(JComponent c, Runnable previous, Runnable next)
+    {
+        c.setFocusable(true);
+        InputMap keys = c.getInputMap(JComponent.WHEN_FOCUSED);
+        keys.put(KeyStroke.getKeyStroke("LEFT"), "previous"); keys.put(KeyStroke.getKeyStroke("UP"), "previous");
+        keys.put(KeyStroke.getKeyStroke("RIGHT"), "next"); keys.put(KeyStroke.getKeyStroke("DOWN"), "next");
+        c.getActionMap().put("previous", new AbstractAction() {
+            private static final long serialVersionUID = 1L;
+            @Override public void actionPerformed(java.awt.event.ActionEvent e) { previous.run(); }
+        });
+        c.getActionMap().put("next", new AbstractAction() {
+            private static final long serialVersionUID = 1L;
+            @Override public void actionPerformed(java.awt.event.ActionEvent e) { next.run(); }
+        });
+        c.addMouseListener(new MouseAdapter() {
+            @Override public void mousePressed(MouseEvent e) { c.requestFocusInWindow(); }
+        });
+    }
+    /** An orange outline while the component has keyboard focus, so you can see where you are. */
+    static void focusOutline(JComponent c, Color normal)
+    {
+        c.setBorder(BorderFactory.createLineBorder(normal));
+        c.addFocusListener(new java.awt.event.FocusAdapter() {
+            @Override public void focusGained(java.awt.event.FocusEvent e) { c.setBorder(BorderFactory.createLineBorder(ORANGE)); }
+            @Override public void focusLost(java.awt.event.FocusEvent e) { c.setBorder(BorderFactory.createLineBorder(normal)); }
+        });
     }
 
     /** − value + control. The middle shows the number; the caller decides what typing a number does. */

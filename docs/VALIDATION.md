@@ -1,6 +1,6 @@
 # 0.1.11 update — 9 December 2026
 
-90 JUnit tests pass (`gradle test`, full dependency resolution), compiled to Java 11 bytecode against RuneLite client 1.13.10. All 84 tests from 0.1.10 still run; the ones that checked the old sidebar's wording now check the new wording for the same things (unknown/known counts, prices, manual Have all, plan materials, completion and undo, recipe row text, icon sizing). Six new tests: Plan − / + and ✕ (with save count and "N builds · N done"), upgrade subtitles, Show in bank switching the existing setting, the Automatic / Manual switch, the Info tab (What's new, every help topic, feedback link), and splitting release notes into this version and earlier ones.
+92 JUnit tests pass (`gradle test`, full dependency resolution), compiled to Java 11 bytecode against RuneLite client 1.13.10. All 84 tests from 0.1.10 still run; the ones that checked the old sidebar's wording now check the new wording for the same things (unknown/known counts, prices, manual Have all, plan materials, completion and undo, recipe row text, icon sizing). Six new tests: Plan − / + and ✕ (with save count and "N builds · N done"), upgrade subtitles, Show in bank switching the existing setting, the Automatic / Manual switch, the Info tab (What's new, every help topic, feedback link), and splitting release notes into this version and earlier ones. Review fix: typed amounts use whole numbers as long, so manual Set amount accepts 0 to 1,000,000,000,000 again (as in 0.1.10), and typed build amounts must be 1 to 1,000,000 (new test with 3,000,000,000, 0, the maximum and out-of-range values). Keyboard: the tab row and the All / Construction / Sailing and Automatic / Manual switches take Tab focus (orange outline) and change with the arrow keys (new test).
 
 The sidebar was also rendered off-screen with RuneLite's own look and feel (RuneLiteLAF) and fonts at the real sidebar width, using RuneLite's item icons, to check every tab. No live game login was run here.
 
@@ -12,7 +12,7 @@ Saved data: no change to the projects key, its format, or any settings key. Show
 2. Find: type in search, try All / Construction / Sailing (Sailing swaps rooms for boats), each room and shortcut. Rows show pictures and level ticks after login. Long names are cut with "…" and still readable on the card. Try − / +, click the number to type one, Add to plan and Wiki.
 3. Plan: − / + and typing an amount, Mark built (card folds, "✓ Built"), Undo, ✕, the fold arrow, the room filter and the "N builds · N done" line. Check an upgrade card says what to build first.
 4. List: Automatic and Manual, the bank banner before opening the bank, colours against the on-screen checklist, Copy list (paste it), Show in bank on and off (also check RuneLite settings follow it), Set amount and Have all.
-5. Info: What's new, Earlier versions, each help topic, Suggestions & bug reports. Then switch projects and RuneLite profiles and confirm saved projects are unchanged.
+5. Keyboard: press Tab until the tabs or a switch shows an orange outline, then use Left and Right. Info: What's new, Earlier versions, each help topic, Suggestions & bug reports. Then switch projects and RuneLite profiles and confirm saved projects are unchanged.
 
 # 0.1.10 update — 9 December 2026
 

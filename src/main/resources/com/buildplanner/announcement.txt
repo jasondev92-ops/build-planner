@@ -5,6 +5,6 @@
 - Info: short help topics you can open one at a time.
 - !Haven't tried the on-screen checklist? It's off by default. Click Turn on checklist below.
 # Coming next
-- Gathering Goals: a new plugin for setting and tracking gathering targets is in the works.
+- XP planning: see the Construction XP for each build and how far your project takes your level.
 # Suggestions or bugs?
 Use Suggestions & bug reports in the Info tab. It opens our GitHub page.

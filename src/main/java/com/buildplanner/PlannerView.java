@@ -84,6 +84,7 @@ public final class PlannerView extends JPanel
     private boolean materialsDirty;
     private BooleanSupplier bankHighlightOn;
     private Consumer<Boolean> setBankHighlight;
+    private boolean refocusCountMode;
 
     private final JLabel status = label(" ", small(), MUTED);
     private boolean refreshing;
@@ -167,11 +168,16 @@ public final class PlannerView extends JPanel
             t.setHorizontalAlignment(SwingConstants.CENTER);
             t.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
             t.addMouseListener(new java.awt.event.MouseAdapter() {
-                @Override public void mousePressed(java.awt.event.MouseEvent e) { selectTab(index); }
+                @Override public void mousePressed(java.awt.event.MouseEvent e) { selectTab(index); tabRow.requestFocusInWindow(); }
             });
             tabLabels[i] = t; tabRow.add(t);
         }
         tabRow.setMaximumSize(new Dimension(Integer.MAX_VALUE, 28));
+        tabRow.setName("tabRow");
+        tabRow.setToolTipText("Tabs: use Left and Right to switch");
+        tabRow.getAccessibleContext().setAccessibleName("Build Planner tabs");
+        arrowKeys(tabRow, () -> selectTab((tab + TAB_NAMES.length - 1) % TAB_NAMES.length), () -> selectTab((tab + 1) % TAB_NAMES.length));
+        focusOutline(tabRow, CARD);
         header.add(tabRow);
         return header;
     }
@@ -205,7 +211,8 @@ public final class PlannerView extends JPanel
         search.setPreferredSize(new Dimension(100, 28));
         search.setMaximumSize(new Dimension(Integer.MAX_VALUE, 28));
         filters.add(search);
-        category.setToolTipText("Show all recipes, house Construction only, or Sailing only.");
+        category.setToolTipText("Show all recipes, house Construction only, or Sailing only. Left and Right change it.");
+        category.getAccessibleContext().setAccessibleName("Recipe type");
         filters.add(category);
         room.addItem("All rooms");
         catalogue.rooms().forEach(room::addItem);
@@ -272,8 +279,8 @@ public final class PlannerView extends JPanel
         findStepper.minus.addActionListener(e -> stepFind(-1));
         findStepper.plus.addActionListener(e -> stepFind(1));
         findStepper.value.addActionListener(e -> guard(() -> {
-            Integer n = askNumber("How many builds or actions?", (Integer) quantity.getValue(), Planner.MAX_QUANTITY);
-            if (n != null) { quantity.setValue(n); findStepper.show(n); showRecipe(); }
+            Long n = askNumber("How many builds or actions?", (Integer) quantity.getValue(), 1, Planner.MAX_QUANTITY);
+            if (n != null) { int q = n.intValue(); quantity.setValue(q); findStepper.show(q); showRecipe(); }
         }));
         actions.add(findStepper, BorderLayout.WEST);
         add.addActionListener(e -> guard(this::addRecipe));
@@ -624,15 +631,24 @@ public final class PlannerView extends JPanel
         try { action.run(); }
         catch (RuntimeException ex) { JOptionPane.showMessageDialog(this, ex.getMessage(), "Build Planner", JOptionPane.ERROR_MESSAGE); }
     }
-    private Integer askNumber(String question, long current, long max)
+    /** Asks for a whole number in [min, max]; null if cancelled. Bad input shows a message and changes nothing. */
+    private Long askNumber(String question, long current, long min, long max)
     {
         String v = JOptionPane.showInputDialog(this, question, current);
-        if (v == null) return null;
+        return v == null ? null : parseAmount(v, min, max);
+    }
+    /**
+     * Reads a typed whole number such as "1,500" within [min, max]. Uses long throughout, so manual
+     * counts up to Planner.MAX_OWNED work; build amounts pass 1 and Planner.MAX_QUANTITY.
+     */
+    static long parseAmount(String text, long min, long max)
+    {
+        String digits = text == null ? "" : text.strip().replace(",", "");
         try {
-            long n = Long.parseLong(v.strip().replace(",", ""));
-            if (n < 0 || n > max) throw new NumberFormatException();
-            return (int) n;
-        } catch (NumberFormatException e) { throw new IllegalArgumentException("Enter a whole number from 0 to " + max); }
+            long n = Long.parseLong(digits);
+            if (n >= min && n <= max) return n;
+        } catch (NumberFormatException ignored) { }
+        throw new IllegalArgumentException("Enter a whole number from " + String.format("%,d", min) + " to " + String.format("%,d", max) + ".");
     }
 
     // ---------------------------------------------------------------- Plan
@@ -713,8 +729,8 @@ public final class PlannerView extends JPanel
         stepper.minus.addActionListener(a -> guard(() -> { planner.quantity(e, e.quantity - 1); changed(); }));
         stepper.plus.addActionListener(a -> guard(() -> { planner.quantity(e, e.quantity + 1); changed(); }));
         stepper.value.addActionListener(a -> guard(() -> {
-            Integer n = askNumber("How many of " + r.name + "?", e.quantity, Planner.MAX_QUANTITY);
-            if (n != null) { planner.quantity(e, n); changed(); }
+            Long n = askNumber("How many of " + r.name + "?", e.quantity, 1, Planner.MAX_QUANTITY);
+            if (n != null) { planner.quantity(e, n.intValue()); changed(); }
         }));
         actions.add(stepper, BorderLayout.WEST);
         JButton complete = button(e.completed ? "Undo" : "✓ Mark built");
@@ -803,9 +819,15 @@ public final class PlannerView extends JPanel
         boolean manual = planner.current().manualCounts;
         Segmented mode = new Segmented("Automatic", "Manual");
         mode.setName("countMode");
-        mode.setToolTipText("Automatic counts your bank and inventory. Manual lets you enter what you've set aside for this project.");
+        mode.setToolTipText("Automatic counts your bank and inventory. Manual lets you enter what you've set aside for this project. Left and Right change it.");
+        mode.getAccessibleContext().setAccessibleName("Count mode");
         mode.select(manual ? "Manual" : "Automatic");
-        mode.onChange(value -> guard(() -> { planner.current().manualCounts = "Manual".equals(value); changed(); }));
+        mode.onChange(value -> guard(() -> {
+            refocusCountMode = mode.isFocusOwner();
+            planner.current().manualCounts = "Manual".equals(value); changed();
+        }));
+        // The List is rebuilt after a change; keep keyboard focus on the switch the player was using.
+        if (refocusCountMode) { refocusCountMode = false; SwingUtilities.invokeLater(mode::requestFocusInWindow); }
         materials.add(mode);
 
         List<Supplies.Row> rows = supplyCalculator.calculate(planner.materials(), manual, supplies);
@@ -905,7 +927,7 @@ public final class PlannerView extends JPanel
             JPanel buttons = new JPanel(new GridLayout(1, 2, 4, 0)); buttons.setOpaque(false);
             JButton set = button("Set amount");
             set.addActionListener(e -> guard(() -> {
-                Integer n = askNumber("How many " + m.name + " have you set aside?", m.owned, Integer.MAX_VALUE);
+                Long n = askNumber("How many " + m.name + " have you set aside?", m.owned, 0, Planner.MAX_OWNED);
                 if (n != null) { planner.owned(m.name, n); changed(); }
             }));
             JButton all = button("Have all");

@@ -448,4 +448,55 @@ public class FeaturesTest
         assertFalse(ReleaseNotes.split(ReleaseInfo.changes())[0].contains("Previously in"));
     }
 
+
+    @Test public void typedAmountsKeepTheirFullRanges()
+    {
+        // Manual counts: 0 to Planner.MAX_OWNED, past the int limit, as before 0.1.11.
+        assertEquals(3_000_000_000L,PlannerView.parseAmount("3,000,000,000",0,Planner.MAX_OWNED));
+        assertEquals(0L,PlannerView.parseAmount(" 0 ",0,Planner.MAX_OWNED));
+        assertEquals(Planner.MAX_OWNED,PlannerView.parseAmount(Long.toString(Planner.MAX_OWNED),0,Planner.MAX_OWNED));
+        for(String bad:new String[]{Long.toString(Planner.MAX_OWNED+1),"-1","","abc","1.5","99999999999999999999"})
+            try{PlannerView.parseAmount(bad,0,Planner.MAX_OWNED);fail(bad);}catch(IllegalArgumentException expected){}
+        // Build amounts: 1 to Planner.MAX_QUANTITY, never zero.
+        assertEquals(1L,PlannerView.parseAmount("1",1,Planner.MAX_QUANTITY));
+        assertEquals((long)Planner.MAX_QUANTITY,PlannerView.parseAmount("1,000,000",1,Planner.MAX_QUANTITY));
+        for(String bad:new String[]{"0","1000001"})
+            try{PlannerView.parseAmount(bad,1,Planner.MAX_QUANTITY);fail(bad);}catch(IllegalArgumentException expected){
+                assertTrue(expected.getMessage().contains("1 to 1,000,000"));}
+        // The planner itself still stores the large manual count.
+        Planner p=Planner.fresh(catalogue);p.owned("Oak plank",3_000_000_000L);
+        assertEquals(Long.valueOf(3_000_000_000L),Planner.decode(catalogue,gson,p.encode(gson)).current().owned.get("Oak plank"));
+    }
+
+
+    @Test public void tabsAndSwitchesWorkFromTheKeyboard() throws Exception
+    {
+        SwingUtilities.invokeAndWait(() -> {
+            Planner p=Planner.fresh(catalogue);p.add("oak-chair",1,false);
+            PlannerView v=new PlannerView(gson,catalogue,p,()->{},s->{});
+            javax.swing.JComponent tabs=(javax.swing.JComponent)named(v,"tabRow");
+            assertTrue("Tab reaches the tabs",tabs.isFocusable());
+            press(tabs,"RIGHT");assertEquals(1,v.selectedTab());
+            press(tabs,"LEFT");press(tabs,"LEFT");assertEquals("Wraps around",3,v.selectedTab());
+            v.selectTab(0);
+            SidebarStyle.Segmented type=(SidebarStyle.Segmented)named(v,"segment:All").getParent();
+            assertTrue(type.isFocusable());
+            press(type,"RIGHT");assertEquals("Construction",type.value());assertEquals(739,v.recipeList().getModel().getSize());
+            press(type,"RIGHT");press(type,"RIGHT");assertEquals("Stops at the end","Sailing",type.value());
+            assertFalse(v.roomFilterEnabled());
+            press(type,"UP");assertEquals("Construction",type.value());
+            v.selectTab(2);
+            SidebarStyle.Segmented mode=(SidebarStyle.Segmented)named(v,"countMode");
+            press(mode,"RIGHT");assertTrue(p.current().manualCounts);
+            mode=(SidebarStyle.Segmented)named(v,"countMode");
+            press(mode,"LEFT");assertFalse(p.current().manualCounts);
+        });
+    }
+    private static void press(javax.swing.JComponent c,String key)
+    {
+        Object name=c.getInputMap(javax.swing.JComponent.WHEN_FOCUSED).get(javax.swing.KeyStroke.getKeyStroke(key));
+        assertNotNull(key,name);
+        c.getActionMap().get(name).actionPerformed(new java.awt.event.ActionEvent(c,0,key));
+    }
+
 }
