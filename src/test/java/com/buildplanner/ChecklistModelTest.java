@@ -65,6 +65,34 @@ public class ChecklistModelTest
         assertEquals(0.5, m.fraction, 1e-9);
     }
 
+    @Test public void hidingReadyMaterialsKeepsBankOnlyMaterialsListed()
+    {
+        Planner.Project p = project("Gallery", false, new int[]{1}, new boolean[]{false});
+        // Gold leaf: 6 needed, 6 owned but only 2 carried -> BANKED, must stay visible until withdrawn.
+        ChecklistModel m = model(p, List.of(new Planner.Material("Gold leaf", 6, 0), new Planner.Material("Mahogany plank", 10, 0)),
+            snapshot(Map.of(8784, 4L), Map.of(8784, 2L, 8782, 10L), Map.of()), true, 5);
+        assertEquals(List.of("Gold leaf"), names(m));
+        assertEquals(ChecklistModel.State.BANKED, m.rows.get(0).state);
+        assertEquals(0, m.shortCount);
+    }
+
+    @Test public void overlayMovesButKeepsItsOwnWidths() throws Exception
+    {
+        BuildPlannerConfig defaults = defaults();
+        ProjectChecklistOverlay overlay = new ProjectChecklistOverlay(new BuildPlannerPlugin(), defaults, null);
+        assertTrue("Alt-drag moving must stay available", overlay.isMovable());
+        assertFalse("Fixed widths keep compact and expanded views predictable", overlay.isResizable());
+    }
+
+    @Test public void releaseNoticeShowsOnceForTheNewVersion()
+    {
+        assertTrue("Players who dismissed 0.1.9 must see the new notice", ReleaseInfo.isNewFor("0.1.9-beta"));
+        assertTrue("A fresh profile sees the notice", ReleaseInfo.isNewFor(null));
+        assertFalse("After What's new or Dismiss it stays hidden", ReleaseInfo.isNewFor(ReleaseInfo.version()));
+        assertTrue(ReleaseInfo.changes().startsWith(ReleaseInfo.version()));
+        assertTrue(ReleaseInfo.changes().contains("on-screen checklist"));
+    }
+
     @Test public void rowLimitKeepsShortestFirstAndCountsTheRest()
     {
         Planner.Project p = project("Big", false, new int[]{1}, new boolean[]{false});
@@ -136,14 +164,24 @@ public class ChecklistModelTest
         assertEquals("ProjectChecklistOverlay", ProjectChecklistOverlay.class.getSimpleName());
         assertEquals("showChecklist", BuildPlannerConfig.SHOW_CHECKLIST);
         assertEquals("checklistCompact", BuildPlannerConfig.CHECKLIST_COMPACT);
-        BuildPlannerConfig defaults = (BuildPlannerConfig) java.lang.reflect.Proxy.newProxyInstance(
-            getClass().getClassLoader(), new Class<?>[]{BuildPlannerConfig.class},
-            (proxy, method, args) -> java.lang.invoke.MethodHandles.privateLookupIn(BuildPlannerConfig.class, java.lang.invoke.MethodHandles.lookup())
-                .unreflectSpecial(method, BuildPlannerConfig.class).bindTo(proxy).invokeWithArguments());
+        BuildPlannerConfig defaults = defaults();
         assertFalse("Checklist must be off until the player turns it on", defaults.showChecklist());
         assertFalse(defaults.checklistCompact());
         assertTrue(defaults.checklistHideFinished());
+        assertEquals("Hide materials ready in inventory", BuildPlannerConfig.class.getMethod("checklistHideFinished")
+            .getAnnotation(net.runelite.client.config.ConfigItem.class).name());
+        assertEquals("checklistHideFinished", BuildPlannerConfig.class.getMethod("checklistHideFinished")
+            .getAnnotation(net.runelite.client.config.ConfigItem.class).keyName());
         assertEquals(5, defaults.checklistRows());
+    }
+
+    /** The interface's own default values, as RuneLite would supply them before a player changes anything. */
+    private static BuildPlannerConfig defaults()
+    {
+        return (BuildPlannerConfig) java.lang.reflect.Proxy.newProxyInstance(
+            ChecklistModelTest.class.getClassLoader(), new Class<?>[]{BuildPlannerConfig.class},
+            (proxy, method, args) -> java.lang.invoke.MethodHandles.privateLookupIn(BuildPlannerConfig.class, java.lang.invoke.MethodHandles.lookup())
+                .unreflectSpecial(method, BuildPlannerConfig.class).bindTo(proxy).invokeWithArguments());
     }
 
     private static List<String> names(ChecklistModel m)

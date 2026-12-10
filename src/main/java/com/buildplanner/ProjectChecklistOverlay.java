@@ -40,6 +40,8 @@ public final class ProjectChecklistOverlay extends OverlayPanel
         super(plugin);
         this.plugin = plugin; this.config = config; this.items = items;
         setPosition(OverlayPosition.TOP_LEFT);
+        // Fixed widths keep compact and expanded views predictable. Alt-drag moving is unaffected.
+        setResizable(false);
         addMenuEntry(MenuAction.RUNELITE_OVERLAY, "Open", "Build Planner", e -> plugin.openPanel());
         addMenuEntry(MenuAction.RUNELITE_OVERLAY, "Next project", "Build Planner", e -> plugin.selectNextProject());
         addMenuEntry(MenuAction.RUNELITE_OVERLAY, "Toggle compact", "checklist", e -> plugin.toggleCompactChecklist());

@@ -1,4 +1,4 @@
-# Build Planner — 0.1.9 beta
+# Build Planner — 0.1.10 beta
 
 A RuneLite sidebar for Construction and Sailing recipes, saved projects, combined materials, bank/inventory counts and estimated costs.
 
@@ -8,12 +8,13 @@ The version appears in the header's upper-right corner. The subtitle is **Constr
 
 **Validation:** Java 11 bytecode compiled against RuneLite 1.13.3; 61 automated tests pass. All 33 source upgrade totals match the planner's expanded requirements; all 326 material names have bank-item mappings. 649 entries have named game-icon mappings; 272 explicitly show “Image not yet verified”. The previously tested features remain, but this expanded catalogue still needs live-game acceptance testing. Available in the RuneLite Plugin Hub following review of the initial release.
 
-## In development: on-screen checklist (branch `checklist-overlay`)
+## Changes in 0.1.10 (pending Jason's approval of the version number)
 - Optional box over the game showing the selected project: builds done, overall material progress, each material with its item picture and have/need amount, and the estimated cost still to buy. Off by default; turn on **Show checklist** under **On-screen checklist** in Build Planner's settings.
 - Colours: green = carried in your inventory, yellow = enough once you count your bank, red = still short. Short materials are listed first. Progress weighs every material equally.
-- Settings: compact view, hide finished materials, show item icons, show cost, rows to show (1–20).
+- Settings: compact view, hide materials ready in inventory, show item icons, show cost, rows to show (1–20). "Hide materials ready in inventory" removes a row only once your inventory holds the full amount; materials that are complete only with your bank (yellow) stay listed until you withdraw them.
 - Hold **Alt** and drag to move it; RuneLite remembers the position per profile. Right-click it for **Open**, **Next project**, **Toggle compact**, **Hide** and **Configure**.
-- Uses the same numbers as the List tab and updates when you switch projects, edit the plan, your bank or inventory changes, or a setting changes. Version number not yet bumped.
+- Uses the same numbers as the List tab and updates when you switch projects, edit the plan, your bank or inventory changes, or a setting changes.
+- Players who saw the 0.1.9 notice get a new "Updated to v0.1.10-beta" notice; What's new stays available in Info.
 
 ## Changes in 0.1.9
 

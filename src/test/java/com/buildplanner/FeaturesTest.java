@@ -153,7 +153,7 @@ public class FeaturesTest
     {
         assertEquals(739,catalogue.search("","Construction","All boats").size());
         assertEquals(182,catalogue.search("","Sailing","All boats").size());
-        assertEquals("0.1.9-beta",ReleaseInfo.version());
+        assertEquals("0.1.10-beta",ReleaseInfo.version());
         assertEquals("https://github.com/jasondev92-ops/build-planner/issues/new/choose",ReleaseInfo.feedbackUrl());
     }
     @Test public void freshProfilesDoNotInheritAnotherProfilesSavedPlan()

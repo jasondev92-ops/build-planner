@@ -31,8 +31,9 @@ public interface BuildPlannerConfig extends Config
         position = 3, section = checklistSection)
     default boolean checklistCompact() { return false; }
 
-    @ConfigItem(keyName = "checklistHideFinished", name = "Hide finished materials",
-        description = "Leave out materials you are already carrying (or have set aside, in manual mode).",
+    // Label changed in 0.1.10; the key stays "checklistHideFinished" so saved choices carry over.
+    @ConfigItem(keyName = "checklistHideFinished", name = "Hide materials ready in inventory",
+        description = "Leave out a material once your inventory holds the full amount (or, in manual mode, once you have set it all aside). Materials that are only complete with your bank stay listed until you withdraw them.",
         position = 4, section = checklistSection)
     default boolean checklistHideFinished() { return true; }
 
