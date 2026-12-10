@@ -7,6 +7,7 @@ import java.util.Map;
 import javax.inject.Inject;
 import net.runelite.api.MenuAction;
 import net.runelite.client.game.ItemManager;
+import net.runelite.client.ui.overlay.OverlayMenuEntry;
 import net.runelite.client.ui.overlay.OverlayPanel;
 import net.runelite.client.ui.overlay.OverlayPosition;
 import net.runelite.client.ui.overlay.components.LayoutableRenderableEntity;
@@ -34,6 +35,7 @@ public final class ProjectChecklistOverlay extends OverlayPanel
     private final BuildPlannerConfig config;
     private final ItemManager items;
     private final Map<Integer, BufferedImage> icons = new HashMap<>();
+    private OverlayMenuEntry viewEntry;
 
     @Inject ProjectChecklistOverlay(BuildPlannerPlugin plugin, BuildPlannerConfig config, ItemManager items)
     {
@@ -42,18 +44,37 @@ public final class ProjectChecklistOverlay extends OverlayPanel
         setPosition(OverlayPosition.TOP_LEFT);
         // Fixed widths keep compact and expanded views predictable. Alt-drag moving is unaffected.
         setResizable(false);
+        // RuneLite adds these to the game menu only while Shift is held during the right-click.
         addMenuEntry(MenuAction.RUNELITE_OVERLAY, "Open", "Build Planner", e -> plugin.openPanel());
         addMenuEntry(MenuAction.RUNELITE_OVERLAY, "Next project", "Build Planner", e -> plugin.selectNextProject());
-        addMenuEntry(MenuAction.RUNELITE_OVERLAY, "Toggle compact", "checklist", e -> plugin.toggleCompactChecklist());
+        viewEntry = viewEntry(config.checklistCompact());
         addMenuEntry(MenuAction.RUNELITE_OVERLAY, "Hide", "checklist", e -> plugin.hideChecklist());
         addMenuEntry(MenuAction.RUNELITE_OVERLAY_CONFIG, "Configure", "Build Planner");
+    }
+
+    /** The menu offers the view you can switch to, not the one you are already in. */
+    static String viewOption(boolean compact) { return compact ? "Switch to full view" : "Switch to compact view"; }
+    /** Adds the entry at the end of the menu list; syncViewEntry moves it back to its place. */
+    private OverlayMenuEntry viewEntry(boolean compact)
+    { return addMenuEntry(MenuAction.RUNELITE_OVERLAY, viewOption(compact), "checklist", e -> plugin.toggleCompactChecklist()); }
+    /** Client thread, like the menu building that reads these entries. Keeps the entry's place in the menu. */
+    private void syncViewEntry(boolean compact)
+    {
+        if (viewEntry.getOption().equals(viewOption(compact))) return;
+        java.util.List<OverlayMenuEntry> entries = getMenuEntries();
+        int at = entries.indexOf(viewEntry);
+        OverlayMenuEntry next = viewEntry(compact);
+        entries.remove(entries.size() - 1);
+        if (at >= 0) entries.set(at, next); else entries.add(next);
+        viewEntry = next;
     }
 
     @Override public Dimension render(Graphics2D graphics)
     {
         ChecklistModel model = plugin.checklist();
-        if (!config.showChecklist() || !model.hasProject()) return null;
         boolean compact = config.checklistCompact();
+        syncViewEntry(compact);
+        if (!config.showChecklist() || !model.hasProject()) return null;
         panelComponent.setPreferredSize(new Dimension(compact ? COMPACT_WIDTH : WIDTH, 0));
         panelComponent.setGap(new Point(0, 3));
         var children = panelComponent.getChildren();

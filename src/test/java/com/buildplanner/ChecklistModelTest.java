@@ -151,6 +151,30 @@ public class ChecklistModelTest
         assertEquals("250K", ChecklistModel.shortGp(BigInteger.valueOf(250_000)));
     }
 
+    @Test public void viewMenuEntryOffersTheOtherView()
+    {
+        boolean[] compact = {false};
+        BuildPlannerConfig defaults = defaults();
+        BuildPlannerConfig config = (BuildPlannerConfig) java.lang.reflect.Proxy.newProxyInstance(
+            ChecklistModelTest.class.getClassLoader(), new Class<?>[]{BuildPlannerConfig.class},
+            (proxy, method, args) -> method.getName().equals("checklistCompact") ? compact[0] : method.invoke(defaults, args));
+        ProjectChecklistOverlay overlay = new ProjectChecklistOverlay(new BuildPlannerPlugin(), config, null);
+        assertEquals(List.of("Open", "Next project", "Switch to compact view", "Hide", "Configure"), options(overlay));
+        compact[0] = true; overlay.render(null);
+        assertEquals("Same place in the menu, other wording",
+            List.of("Open", "Next project", "Switch to full view", "Hide", "Configure"), options(overlay));
+        overlay.render(null);
+        assertEquals(5, overlay.getMenuEntries().size());
+        compact[0] = false; overlay.render(null);
+        assertEquals("Switch to compact view", options(overlay).get(2));
+    }
+    private static List<String> options(ProjectChecklistOverlay o)
+    {
+        List<String> out = new ArrayList<>();
+        o.getMenuEntries().forEach(e -> out.add(e.getOption()));
+        return out;
+    }
+
     @Test public void overlayPercentNeverRoundsUpToComplete()
     {
         assertEquals("99%", ProjectChecklistOverlay.percent(0.999));

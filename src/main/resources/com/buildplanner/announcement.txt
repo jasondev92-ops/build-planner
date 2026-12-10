@@ -1,0 +1,10 @@
+# New in this update
+- On-screen checklist: your project's materials in a small box over the game, with item pictures. Green = carried, yellow = enough with your bank, red = still short.
+- !It is off by default. Click Turn on checklist below, or turn it on later in Build Planner's settings under On-screen checklist.
+- New settings there: Compact view, Hide materials ready in inventory, item icons, cost still to buy, and how many rows to show.
+- Hold Alt and drag the box to move it. Hold Shift and right-click it for quick options.
+- Fixed: counts now appear as soon as you open your bank.
+# Coming in 0.1.11-beta
+- A cleaner, more polished sidebar.
+# Suggestions or bugs?
+Use Suggestions & bug reports in the Info tab. It opens our GitHub page.
