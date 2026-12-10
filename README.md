@@ -6,7 +6,7 @@ A RuneLite sidebar for Construction and Sailing recipes, saved projects, combine
 
 The version appears in the header's upper-right corner. The subtitle is **Construction & Sailing**. Use **Info → Suggestions & bug reports** to open [the feedback forms](https://github.com/jasondev92-ops/build-planner/issues/new/choose).
 
-**Validation:** Java 11 bytecode compiled against RuneLite 1.13.10; 74 automated tests pass (0.1.10-beta, including the on-screen checklist). All 33 source upgrade totals match the planner's expanded requirements; all 326 material names have bank-item mappings. 649 entries have named game-icon mappings; 272 explicitly show “Image not yet verified”. The previously tested features remain, but this expanded catalogue still needs live-game acceptance testing. Available in the RuneLite Plugin Hub following review of the initial release.
+**Validation:** Java 11 bytecode compiled against RuneLite 1.13.10; 75 automated tests pass (0.1.10-beta, including the on-screen checklist). All 33 source upgrade totals match the planner's expanded requirements; all 326 material names have bank-item mappings. 649 entries have named game-icon mappings; 272 explicitly show “Image not yet verified”. The previously tested features remain, but this expanded catalogue still needs live-game acceptance testing. Available in the RuneLite Plugin Hub following review of the initial release.
 
 ## Changes in 0.1.10
 - Optional box over the game showing the selected project: builds done, overall material progress, each material with its item picture and have/need amount, and the estimated cost still to buy. Off by default; turn on **Show checklist** under **On-screen checklist** in Build Planner's settings.
@@ -127,7 +127,7 @@ Development launches use RuneLite latest.release to follow game updates. The opt
 
 - `src/main/java/com/buildplanner`: plugin, Swing UI, catalogue and planning logic.
 - `src/main/resources/com/buildplanner/recipes.json`: bundled recipes with source URLs.
-- `src/test/java/com/buildplanner`: 57 tests, development launcher and real Swing preview renderer.
+- `src/test/java/com/buildplanner`: automated tests (see Validation above), development launcher and real Swing preview renderer.
 - `tools/catalogue.py`: reproducible catalogue generator (Python standard library only).
 - `tools/verify.py`: alternate compiler/test route used here with a Java 17 runtime and checksum-verified dependencies.
 - `docs/VALIDATION.md`: exact checks and remaining local acceptance steps.
