@@ -1,16 +1,22 @@
-0.1.10-beta
+0.1.11-beta
 
-• New optional on-screen checklist: your selected project's materials in a small box over the game. Turn it on in Build Planner's settings under On-screen checklist.
-• Each material shows its item picture and have/need amount: green when carried, yellow when your bank makes up the rest, red when still short. Short materials come first.
-• Builds done, overall progress and the estimated cost still to buy, with a compact view when you want less on screen.
-• Hold Alt and drag to move it; RuneLite remembers where you put it. Hold Shift and right-click it to open Build Planner, show the next project, switch compact view, hide it or open its settings.
-• Settings: hide materials ready in inventory, item icons, cost and rows to show. The on-screen checklist is off by default.
-• After an update, a short message now opens the first time you open Build Planner, with a button to turn on the checklist. A chat line at login points you to it.
+• A cleaner, more polished sidebar with item pictures throughout.
+• Find: search on top, an All / Construction / Sailing switch, and recipe rows with pictures and a level check. Choose how many with − and +, then Add to plan.
+• Plan: one tidy card per build. Change the amount with − and +, press Mark built when you're done, or ✕ to remove it. Upgrades say which step to build first. Built cards fold away.
+• List: a progress bar and green / yellow / red amounts that match the on-screen checklist, Copy list, and Show in bank.
+• Info: What's new first, then short help topics you can open one at a time.
+• Your projects, counts and settings carry over unchanged.
+
+Previously in 0.1.10
+
+• Optional on-screen checklist: your selected project's materials over the game, with item pictures and colours. It's off by default; turn it on in Build Planner's settings under On-screen checklist.
+• Compact view, cost still to buy, and Shift + right-click options. Hold Alt and drag to move it.
+• A short update message the first time you open Build Planner after an update.
 
 Previously in 0.1.9
 
 • A tidier List tab: separate summary and material cards, with required quantities beside each material name.
-• What's new is always available here in Info. The sidebar notice can be dismissed once per version.
+• What's new is always available here in Info.
 • Useful recipe descriptions explain what constructions do, with Wiki links for more detail.
 
 Previously in 0.1.8

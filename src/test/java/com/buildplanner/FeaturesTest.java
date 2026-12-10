@@ -153,7 +153,7 @@ public class FeaturesTest
     {
         assertEquals(739,catalogue.search("","Construction","All boats").size());
         assertEquals(182,catalogue.search("","Sailing","All boats").size());
-        assertEquals("0.1.10-beta",ReleaseInfo.version());
+        assertEquals("0.1.11-beta",ReleaseInfo.version());
         assertEquals("https://github.com/jasondev92-ops/build-planner/issues/new/choose",ReleaseInfo.feedbackUrl());
     }
     @Test public void freshProfilesDoNotInheritAnotherProfilesSavedPlan()
@@ -210,15 +210,21 @@ public class FeaturesTest
             Planner p=Planner.fresh(catalogue);p.add("oak-chair",2,false);
             PlannerView v=new PlannerView(gson,catalogue,p,()->{},s->{});v.selectTab(2);
             assertNotNull(named(v,"materialSummary"));
-            assertTrue(namedText(v,"materialCard:Oak plank").contains("Missing: refresh bank/inventory"));
-            assertFalse(namedText(v,"materialCard:Oak plank").contains("Ready"));
+            assertNotNull("Before the bank is seen, one banner explains what to do",named(v,"bankBanner"));
+            assertTrue(namedText(v,"materialCard:Oak plank").contains("? / 4"));
+            assertTrue(namedText(v,"materialCard:Oak plank").contains("Open your bank to count"));
+            assertFalse(namedText(v,"materialCard:Oak plank").contains("Short"));
             v.updateSupplies(new Supplies.Snapshot(Map.of(8778,2L),Map.of(8778,1L),true,1L,
                 Map.of(8778,500L),Set.of(),1L,"Test prices"));
+            assertNull("Banner goes once the bank has been seen",named(v,"bankBanner"));
             String text=namedText(v,"materialCard:Oak plank");
-            assertTrue(text.contains("×4"));assertTrue(text.contains("Bank 2"));assertTrue(text.contains("Inventory 1"));
-            assertTrue(text.contains("Missing 1"));assertTrue(text.contains("Each: 500 gp"));
-            assertTrue(text.contains("Missing cost: 500 gp"));
+            assertTrue(text.contains("3 / 4"));assertTrue(text.contains("Bank 2"));assertTrue(text.contains("Inv 1"));
+            assertTrue(text.contains("Short 1"));assertTrue(text.contains("500 gp each"));
+            assertTrue(text.contains("500 gp to buy"));
+            assertEquals("Short is red, like the checklist",ProjectChecklistOverlay.SHORT,named(v,"materialAmount:Oak plank").getForeground());
+            assertTrue(namedText(v,"materialSummary").contains("1 short"));
             assertTrue(v.shoppingListText().contains("Need 4"));
+            assertTrue("Copied list keeps the full wording",v.shoppingListText().contains("Missing cost: 500 gp"));
         });
     }
     @Test public void manualMaterialCardCanMarkAllOwned() throws Exception
@@ -226,10 +232,12 @@ public class FeaturesTest
         SwingUtilities.invokeAndWait(() -> {
             Planner p=Planner.fresh(catalogue);p.add("oak-chair",2,false);p.current().manualCounts=true;
             PlannerView v=new PlannerView(gson,catalogue,p,()->{},s->{});v.selectTab(2);
+            assertNull("Manual mode never asks you to open the bank",named(v,"bankBanner"));
             assertTrue(clickButton(named(v,"materialCard:Oak plank"),"Have all"));
             assertEquals(Long.valueOf(4),p.current().owned.get("Oak plank"));
-            assertTrue(namedText(v,"materialCard:Oak plank").contains("Ready"));
-            assertTrue(namedText(v,"materialCard:Oak plank").contains("Have 4"));
+            assertTrue(namedText(v,"materialCard:Oak plank").contains("4 / 4"));
+            assertTrue(namedText(v,"materialCard:Oak plank").contains("Set aside 4"));
+            assertTrue(namedText(v,"materialSummary").contains("All ready"));
         });
     }
     @Test public void descriptionsExplainFunctionsWithoutPlaceholderText()
@@ -275,7 +283,7 @@ public class FeaturesTest
                 java.awt.BorderLayout layout=(java.awt.BorderLayout)container.getLayout();
                 java.awt.Component amount=layout.getLayoutComponent(java.awt.BorderLayout.EAST);
                 java.awt.Component material=layout.getLayoutComponent(java.awt.BorderLayout.CENTER);
-                if(amount instanceof javax.swing.JLabel && material instanceof javax.swing.JTextArea)
+                if(amount instanceof javax.swing.JLabel && (material instanceof javax.swing.JTextArea || material instanceof javax.swing.JLabel))
                     return componentText(amount)+" × "+componentText(material);
             }
             StringBuilder text=new StringBuilder();
@@ -334,11 +342,15 @@ public class FeaturesTest
             PlannerView v=new PlannerView(gson,catalogue,p,()->{},s->{});
             v.searchFor("Oak chair");v.chooseRecipe("oak-chair");v.addSelected();
             assertTrue(namedText(v,"planMaterials:oak-chair").contains("4 × Oak plank"));
-            clickButton(v,"Mark complete");
-            assertTrue(namedText(v,"planMaterials:oak-chair").contains("Materials (completed):"));
+            assertTrue(clickButton(v,"✓ Mark built"));
+            assertTrue(namedText(v,"planSubtitle:oak-chair").contains("✓ Built"));
+            assertFalse("Built cards fold away",named(v,"planBody:oak-chair").isVisible());
+            assertTrue(namedText(v,"planSummary").contains("1 done"));
             assertTrue(p.materials().isEmpty());
-            clickButton(v,"Undo completion");
-            assertTrue(namedText(v,"planMaterials:oak-chair").contains("Materials needed:"));
+            assertTrue(clickButton(v,"Undo"));
+            assertEquals("Parlour",namedText(v,"planSubtitle:oak-chair"));
+            assertTrue(named(v,"planBody:oak-chair").isVisible());
+            assertTrue(namedText(v,"planMaterials:oak-chair").contains("4 × Oak plank"));
             assertEquals(4L,p.materials().get(0).required);
         });
     }
@@ -350,6 +362,90 @@ public class FeaturesTest
         if(component instanceof java.awt.Container)
             for(java.awt.Component child:((java.awt.Container)component).getComponents())if(clickButton(child,label))return true;
         return false;
+    }
+
+
+    @Test public void planCardButtonsChangeQuantityAndRemove() throws Exception
+    {
+        SwingUtilities.invokeAndWait(() -> {
+            Planner p=Planner.fresh(catalogue);p.add("oak-chair",1,false);p.add("gilded-altar",1,false);
+            int[] saves={0};
+            PlannerView v=new PlannerView(gson,catalogue,p,()->saves[0]++,s->{});
+            assertEquals("2 builds · 0 done",namedText(v,"planSummary"));
+            assertFalse("Can't go below one",((javax.swing.JButton)named(named(v,"planQuantity:oak-chair"),"planQuantity:oak-chair:value").getParent().getComponent(0)).isEnabled());
+            assertTrue(clickButton(named(v,"planQuantity:oak-chair"),"+"));
+            assertEquals(2,p.current().entries.get(0).quantity);
+            assertTrue(namedText(v,"planMaterials:oak-chair").contains("4 × Oak plank"));
+            assertTrue(clickButton(named(v,"planQuantity:oak-chair"),"−"));
+            assertEquals(1,p.current().entries.get(0).quantity);
+            ((javax.swing.JButton)named(v,"planRemove:oak-chair")).doClick();
+            assertEquals(1,p.current().entries.size());
+            assertNull(named(v,"planCard:oak-chair"));
+            assertEquals("1 build · 0 done",namedText(v,"planSummary"));
+            assertEquals(3,saves[0]);
+        });
+    }
+    @Test public void upgradeCardsSayWhatMustBeBuiltFirst() throws Exception
+    {
+        SwingUtilities.invokeAndWait(() -> {
+            Planner p=Planner.fresh(catalogue);p.add("mahogany-magic-wardrobe",1,false);
+            PlannerView v=new PlannerView(gson,catalogue,p,()->{},s->{});
+            assertEquals("Upgrade · build Carved teak magic wardrobe first",namedText(v,"planSubtitle:mahogany-magic-wardrobe"));
+            p.current().entries.clear();p.add("mahogany-magic-wardrobe",1,true);
+            v.selectPlanRoom("Chapel");v.selectPlanRoom("All rooms");
+            assertEquals("Includes earlier upgrades",namedText(v,"planSubtitle:mahogany-magic-wardrobe"));
+        });
+    }
+    @Test public void showInBankSwitchesTheExistingHighlightSetting() throws Exception
+    {
+        SwingUtilities.invokeAndWait(() -> {
+            Planner p=Planner.fresh(catalogue);p.add("oak-chair",1,false);
+            PlannerView v=new PlannerView(gson,catalogue,p,()->{},s->{});v.selectTab(2);
+            assertNull("Hidden until the plugin connects it",named(v,"showInBank"));
+            boolean[] on={false};
+            v.bankHighlight(()->on[0],value->on[0]=value);
+            javax.swing.JButton bank=(javax.swing.JButton)named(v,"showInBank");
+            assertEquals("Show in bank",bank.getText());
+            bank.doClick();assertTrue(on[0]);
+            assertEquals("✓ Showing in bank",((javax.swing.JButton)named(v,"showInBank")).getText());
+            on[0]=false;v.bankHighlightChanged();
+            assertEquals("Show in bank",((javax.swing.JButton)named(v,"showInBank")).getText());
+            assertNotNull(named(v,"materialProgress"));assertNotNull(named(v,"materialLegend"));
+        });
+    }
+    @Test public void countModeSwitchIsSavedPerProject() throws Exception
+    {
+        SwingUtilities.invokeAndWait(() -> {
+            Planner p=Planner.fresh(catalogue);p.add("oak-chair",1,false);
+            PlannerView v=new PlannerView(gson,catalogue,p,()->{},s->{});v.selectTab(2);
+            ((SidebarStyle.Segmented)named(v,"countMode")).select("Manual");
+            assertTrue(p.current().manualCounts);
+            assertTrue(namedText(v,"materialCard:Oak plank").contains("Set aside 0"));
+            ((SidebarStyle.Segmented)named(v,"countMode")).select("Automatic");
+            assertFalse(p.current().manualCounts);
+        });
+    }
+    @Test public void infoLeadsWithThisVersionAndFoldsTheRest() throws Exception
+    {
+        SwingUtilities.invokeAndWait(() -> {
+            java.util.List<String> links=new java.util.ArrayList<>();
+            PlannerView v=new PlannerView(gson,catalogue,Planner.fresh(catalogue),()->{},links::add);v.selectTab(3);
+            String news=namedText(v,"whatsNew");
+            assertTrue(news.contains("What's new in "+ReleaseInfo.version()));
+            assertTrue(news.contains("Earlier versions"));
+            for(String[] topic:PlannerView.HELP) assertNotNull(topic[0],named(v,"foldout:"+topic[0]));
+            assertTrue(clickButton(v,"Suggestions & bug reports"));
+            assertEquals(ReleaseInfo.feedbackUrl(),links.get(0));
+            assertEquals(3,v.selectedTab());
+        });
+    }
+    @Test public void releaseNotesSplitIntoThisVersionAndEarlier()
+    {
+        String[] parts=ReleaseNotes.split("0.1.11-beta\n\n• New look\n\nPreviously in 0.1.10\n\n• Checklist");
+        assertEquals("• New look",parts[0]);
+        assertTrue(parts[1].startsWith("Previously in 0.1.10"));
+        assertEquals("",ReleaseNotes.split("Only notes")[1]);
+        assertFalse(ReleaseNotes.split(ReleaseInfo.changes())[0].contains("Previously in"));
     }
 
 }

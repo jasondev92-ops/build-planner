@@ -103,9 +103,8 @@ public class UpdateNoticeTest
         String text = all.toString();
         assertTrue("Short: no wall of text", items <= 10 && text.length() < 900);
         assertTrue(text.contains("off by default"));
-        assertTrue(text.contains("On-screen checklist"));
-        assertTrue(text.contains("Compact view"));
-        assertTrue(text.contains("Coming in 0.1.11-beta"));
+        assertTrue(text.contains("on-screen checklist"));
+        assertTrue(text.contains("Coming next"));
         assertTrue(text.contains("Info tab"));
         assertTrue(text.contains("GitHub"));
         assertTrue("Changelog names the same version", ReleaseInfo.changes().startsWith(ReleaseInfo.version()));

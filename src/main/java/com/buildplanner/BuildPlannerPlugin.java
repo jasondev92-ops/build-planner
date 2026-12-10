@@ -71,7 +71,11 @@ public final class BuildPlannerPlugin extends Plugin
     void hideChecklist() { config.setConfiguration(GROUP, BuildPlannerConfig.SHOW_CHECKLIST, false); }
     @Subscribe public void onConfigChanged(net.runelite.client.events.ConfigChanged event)
     {
-        if (GROUP.equals(event.getGroup())) SwingUtilities.invokeLater(this::refreshChecklist);
+        if (!GROUP.equals(event.getGroup())) return;
+        SwingUtilities.invokeLater(() -> {
+            refreshChecklist();
+            if ("highlightBank".equals(event.getKey()) && view != null) view.bankHighlightChanged();
+        });
     }
     static java.util.Set<Integer> requiredItemIds(Planner planner, Supplies mappings)
     {
@@ -147,16 +151,22 @@ public final class BuildPlannerPlugin extends Plugin
         panel.removeAll();
         view = new PlannerView(gson, catalogue, planner,
             () -> { config.setConfiguration(GROUP, STATE, planner.encode(gson)); publishPlan(planner); }, LinkBrowser::browse,
-            (recipe, ready) -> {
-                net.runelite.client.util.AsyncBufferedImage image = itemManager.getImage(recipe.iconItemId);
-                if (image == null) ready.accept(null);
-                else image.onLoaded(() -> ready.accept(image));
-            });
+            (recipe, ready) -> loadItemImage(recipe.iconItemId, ready),
+            this::loadItemImage);
+        view.bankHighlight(pluginConfig::highlightBank, on -> config.setConfiguration(GROUP, "highlightBank", on));
         publishPlan(planner);
         view.updateLevels(construction, sailing);
         view.updateSupplies(snapshot);
         panel.add(view, BorderLayout.CENTER);
         panel.revalidate(); panel.repaint();
+    }
+
+    /** Game icon for an item; the callback runs once RuneLite has loaded it (or with null if unavailable). */
+    private void loadItemImage(int itemId, java.util.function.Consumer<BufferedImage> ready)
+    {
+        net.runelite.client.util.AsyncBufferedImage image = itemManager.getImage(itemId);
+        if (image == null) ready.accept(null);
+        else image.onLoaded(() -> ready.accept(image));
     }
 
     private void showRecovery(Catalogue catalogue)

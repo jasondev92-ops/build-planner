@@ -12,25 +12,42 @@ public final class PreviewRenderer
 {
     static void layout(Component c)
     {
-        if(c instanceof Container) { ((Container)c).doLayout(); for(Component child:((Container)c).getComponents())layout(child); }
+        // Like Swing's own revalidation: forget cached sizes, then lay out top-down.
+        invalidateAll(c); layoutTree(c);
+    }
+    private static void layoutTree(Component c)
+    {
+        if(c instanceof Container) { ((Container)c).doLayout(); for(Component child:((Container)c).getComponents())layoutTree(child); }
+    }
+    private static void invalidateAll(Component c)
+    {
+        c.invalidate();
+        if(c instanceof Container) for(Component child:((Container)c).getComponents())invalidateAll(child);
     }
     public static void main(String[] args) throws Exception
     {
         PlannerView[] panel = new PlannerView[1];
         SwingUtilities.invokeAndWait(() -> {
             try {
-                for(String key:new String[]{"Panel.background","Viewport.background","TextArea.background","List.background","TextField.background","ComboBox.background","TabbedPane.background","Button.background","CheckBox.background","Spinner.background"}) UIManager.put(key,new Color(42,44,47));
-                for(String key:new String[]{"Label.foreground","TextArea.foreground","List.foreground","TextField.foreground","ComboBox.foreground","TabbedPane.foreground","Button.foreground","CheckBox.foreground","Spinner.foreground"})UIManager.put(key,new Color(223,223,223));
-                UIManager.put("TabbedPane.selected",new Color(61,77,77));
+                // The same look and feel and fonts the RuneLite client installs, so previews match the game.
+                net.runelite.client.ui.laf.RuneLiteLAF.setup();
                 Catalogue c=Catalogue.load(new Gson());Planner p=Planner.fresh(c);p.rename("House upgrades");
                 p.add("gilded-altar",1,false);p.add("table-armour-stand",2,false);p.add("mahogany-cargo-hold",1,false);
                 p.owned("Mahogany plank",12);p.owned("Mithril nails",64);
                 String recipeId = args.length > 1 ? args[1] : "mahogany-cargo-hold";
                 BufferedImage suppliedImage = args.length > 2 ? ImageIO.read(new File(args[2])) : null;
                 p.add("oak-chair",1,false);p.complete(p.current().entries.get(p.current().entries.size()-1),true);
+                // Optional folder of <item id>.png game icons (-Dpreview.icons=...), for previews only.
+                File icons=new File(System.getProperty("preview.icons","build/preview-icons"));
+                java.util.function.BiConsumer<Integer,java.util.function.Consumer<BufferedImage>> items=(id,ready)->{
+                    File f=new File(icons,id+".png");
+                    if(f.isFile()) try{ready.accept(ImageIO.read(f));}catch(java.io.IOException e){ready.accept(null);}
+                };
                 PlannerView v=new PlannerView(new Gson(), c,p,()->{},s->{}, (recipe, ready) -> {
                     if (recipe.id.equals(recipeId) && suppliedImage != null) ready.accept(suppliedImage);
-                });
+                    else items.accept(recipe.iconItemId,ready);
+                }, items);
+                v.bankHighlight(()->false,on->{});
                 v.updateLevels(53,58);
                 panel[0]=v;
                 v.setSize(242,800);v.searchFor(c.get(recipeId).name);v.chooseRecipe(recipeId);
