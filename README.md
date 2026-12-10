@@ -1,12 +1,25 @@
-# Build Planner — 0.1.10 beta
+# Build Planner — 0.1.11 beta
 
 A RuneLite sidebar for Construction and Sailing recipes, saved projects, combined materials, bank/inventory counts and estimated costs.
 
 **921 recipe/build-action entries**, covering every material-bearing row in the supplied OSRS Wiki Construction experience table. Alternate methods are separate entries; 33 cumulative totals use upgrade chains instead of duplicate recipes. Six activities without material recipes are excluded. This is coverage of that source snapshot, not a claim to include every craftable item in OSRS.
 
-The version appears in the header's upper-right corner. The subtitle is **Construction & Sailing**. Use **Info → Suggestions & bug reports** to open [the feedback forms](https://github.com/jasondev92-ops/build-planner/issues/new/choose).
+The version appears in the header's upper-right corner. Use **Info → Suggestions & bug reports** to open [the feedback forms](https://github.com/jasondev92-ops/build-planner/issues/new/choose).
 
-**Validation:** Java 11 bytecode compiled against RuneLite 1.13.10; 84 automated tests pass (0.1.10-beta, including the on-screen checklist and update message). All 33 source upgrade totals match the planner's expanded requirements; all 326 material names have bank-item mappings. 649 entries have named game-icon mappings; 272 explicitly show “Image not yet verified”. The previously tested features remain, but this expanded catalogue still needs live-game acceptance testing. Available in the RuneLite Plugin Hub following review of the initial release.
+**Validation:** Java 11 bytecode compiled against RuneLite 1.13.10; 99 automated tests pass (0.1.11-beta, including the new sidebar, the on-screen checklist and the update message). All 33 source upgrade totals match the planner's expanded requirements; all 326 material names have bank-item mappings. 649 entries have named game-icon mappings; 272 explicitly show “Image not yet verified”. The previously tested features remain, but this expanded catalogue still needs live-game acceptance testing. Available in the RuneLite Plugin Hub following review of the initial release.
+
+## Changes in 0.1.11
+A visual redesign of the sidebar, built from the approved four-tab mockup. No saved data or settings change.
+- **One look everywhere:** RuneLite's own fonts and dark palette, item pictures on recipes, Plan cards and List rows, and the same green / yellow / red as the on-screen checklist. Pictures come from RuneLite's item cache, as the checklist's do.
+- **Header:** title and version, the project menu with **+** (new project) and **⋯** (rename or delete), and underlined tabs.
+- **Find:** search on top, an **All / Construction / Sailing** switch, room (or boat, for Sailing) and level/material shortcuts side by side, then recipe rows with a picture, room and the required level (green with a tick when you have it, red when you don't, grey when logged out; Sailing recipes show Construction/Sailing). The selected recipe's card shows its picture, level checks, description, materials with pictures, tools and notes. **− 1 +**, **Add to plan** and **Wiki** stay pinned at the bottom.
+- **Plan:** room filter with "N builds · N done", then one card per build: picture, name ×amount, and a subtitle (room, "Upgrade · build X first", "Includes earlier upgrades" or "✓ Built"). **− / +** change the amount (click the number to type one), **✓ Mark built** / **Undo**, and **✕** removes the card. Built cards start folded; the arrow folds any card.
+- **List:** **Automatic / Manual** switch; a summary card with the checklist's progress bar, "N short" or "All ready", "≈ X gp to buy", **Copy list** and **Show in bank** (switches the existing Automatic bank highlighting setting). Before the bank is seen, one banner says to open it. Each material row shows its picture, bank and inventory counts, price, and have / need in the checklist colours; Manual mode adds **Set amount** and **Have all**. The copied shopping list keeps its full wording.
+- **Info:** What's new for this version first, with **Earlier versions** folded; short help topics that open one at a time; **Suggestions & bug reports**; catalogue details moved to the last topic.
+- **Text size and font (accessibility):** Build Planner settings → **Text and display**. **Text size**: Small (the first 0.1.11 look), **Medium** (default, larger than before), Large or Extra large. **Font**: RuneScape or **Clear (plain)**. The sidebar rebuilds on the same tab; button rows stack when their words would not fit; the update window grows with it. The on-screen checklist keeps following RuneLite's overlay font settings.
+- **Update messages:** settings → **Update messages**: **Show update messages** (on by default) and **Show update message again** (opens it now, then unticks). **See the update message** in Info does the same. Reopening it this way never changes what's recorded as seen, and only one window opens at a time.
+- **Keyboard:** the tabs and the two switches can be reached with Tab (orange outline) and changed with the arrow keys.
+- Update message for 0.1.11 lists the new look, keeps the **Turn on checklist** button, and says XP planning is coming next.
 
 ## Changes in 0.1.10
 - Optional box over the game showing the selected project: builds done, overall material progress, each material with its item picture and have/need amount, and the estimated cost still to buy. Off by default; turn on **Show checklist** under **On-screen checklist** in Build Planner's settings.

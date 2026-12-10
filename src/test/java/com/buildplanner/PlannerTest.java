@@ -132,7 +132,8 @@ public class PlannerTest
             java.awt.Component first = list.getCellRenderer().getListCellRendererComponent(list, c.get("oak-chair"), 0, false, false);
             java.awt.Component second = list.getCellRenderer().getListCellRendererComponent(list, c.get("mahogany-magic-wardrobe"), 1, true, false);
             assertSame(first, second);
-            assertTrue(((javax.swing.JTextArea) second).getText().contains("Mahogany"));
+            assertTrue(PlannerView.rowText(second).contains("Mahogany magic wardrobe"));
+            assertTrue(PlannerView.rowText(second).contains("Costume room"));
             String query = "mahogany magic wardrobe";
             for (int n = query.length(); n >= 0; n--) view.searchFor(query.substring(0, n));
             assertEquals(c.size(), list.getModel().getSize());
@@ -163,11 +164,14 @@ public class PlannerTest
     }
     @Test public void picturesFitPanelWithoutDistortion()
     {
-        java.awt.image.BufferedImage tiny = new java.awt.image.BufferedImage(36,32,2);
-        java.awt.image.BufferedImage fitted = PlannerView.fitPicture(tiny);
-        assertEquals(72, fitted.getWidth()); assertEquals(64, fitted.getHeight());
-        fitted = PlannerView.fitPicture(new java.awt.image.BufferedImage(600,200,2));
-        assertEquals(96, fitted.getWidth()); assertEquals(32, fitted.getHeight());
+        // Icons are drawn into a fixed box (so rows line up), centred, without stretching.
+        java.awt.image.BufferedImage wide = new java.awt.image.BufferedImage(600,200,2);
+        java.awt.Graphics2D g = wide.createGraphics(); g.setColor(java.awt.Color.RED); g.fillRect(0,0,600,200); g.dispose();
+        java.awt.image.BufferedImage fitted = PlannerView.fitIcon(wide, 36, 32);
+        assertEquals(36, fitted.getWidth()); assertEquals(32, fitted.getHeight());
+        assertEquals(0, fitted.getRGB(18, 2) >>> 24);
+        assertNotEquals(0, fitted.getRGB(18, 16) >>> 24);
+        assertEquals(36, PlannerView.fitIcon(new java.awt.image.BufferedImage(36,32,2), 27, 24).getWidth() + 9);
     }
     @Test public void everyRecipeHasDescriptionSpecificPageAndExplicitImageStatus()
     {

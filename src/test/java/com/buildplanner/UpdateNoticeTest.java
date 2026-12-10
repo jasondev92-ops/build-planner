@@ -103,9 +103,10 @@ public class UpdateNoticeTest
         String text = all.toString();
         assertTrue("Short: no wall of text", items <= 10 && text.length() < 900);
         assertTrue(text.contains("off by default"));
-        assertTrue(text.contains("On-screen checklist"));
-        assertTrue(text.contains("Compact view"));
-        assertTrue(text.contains("Coming in 0.1.11-beta"));
+        assertTrue(text.contains("on-screen checklist"));
+        assertTrue(text.contains("Coming next"));
+        assertTrue(text.contains("XP planning"));
+        assertFalse("Separate plugins are not announced here", text.contains("Gathering Goals"));
         assertTrue(text.contains("Info tab"));
         assertTrue(text.contains("GitHub"));
         assertTrue("Changelog names the same version", ReleaseInfo.changes().startsWith(ReleaseInfo.version()));
@@ -127,6 +128,46 @@ public class UpdateNoticeTest
             assertFalse(disabled.isEnabled()); assertEquals("Checklist is on", disabled.getText());
             assertTrue(labels(c).contains("Suggestions &amp; bug reports") || labels(c).contains("Info tab"));
         });
+    }
+
+    @Test public void windowUsesReadableRuneLiteSizedText() throws Exception
+    {
+        SwingUtilities.invokeAndWait(() -> {
+            javax.swing.JPanel c = UpdateDialog.content("Build Planner updated to x", Announcement.load(), () -> {}, () -> {});
+            int body = SidebarStyle.type().dialogText.getSize();
+            assertSmallestFontAtLeast(c, body);
+            assertTrue("Wide enough to read without squinting", c.getPreferredSize().width >= UpdateDialog.textWidth());
+            assertTrue(UpdateDialog.TEXT_WIDTH >= 400); assertTrue("Medium text is 18pt in this window", body >= 18);
+        });
+    }
+    private static void assertSmallestFontAtLeast(java.awt.Component c, int size)
+    {
+        if (c instanceof JLabel || c instanceof JButton) assertTrue(c.getName() + " font " + c.getFont().getSize(), c.getFont().getSize() >= size);
+        if (c instanceof java.awt.Container) for (java.awt.Component k : ((java.awt.Container) c).getComponents()) assertSmallestFontAtLeast(k, size);
+    }
+    @Test public void reopeningByHandNeverStacksWindows()
+    {
+        java.util.List<int[]> made = new java.util.ArrayList<>();
+        AtomicInteger raised = new AtomicInteger();
+        OneWindow<int[]> one = new OneWindow<>(w -> w[0] == 1, w -> raised.incrementAndGet());
+        assertTrue(one.open(() -> { int[] w = {1}; made.add(w); return w; }));
+        assertFalse("Second request while open brings it forward", one.open(() -> { int[] w = {1}; made.add(w); return w; }));
+        assertEquals(1, made.size()); assertEquals(1, raised.get());
+        made.get(0)[0] = 0; // closed
+        assertTrue(one.open(() -> { int[] w = {1}; made.add(w); return w; }));
+        assertEquals(2, made.size());
+    }
+
+    @Test public void reopeningByHandDoesNotChangeWhatWasSeen()
+    {
+        Profiles p = new Profiles(); p.a.put("lastSeen", "0.1.10-beta");
+        UpdateNotice n = p.notice("0.1.11-beta");
+        BuildPlannerPlugin.onUpdateClosed(false, n).run();
+        assertEquals("0.1.10-beta", p.a.get("lastSeen"));
+        assertTrue("The automatic message still appears later", n.shouldShowOnOpen());
+        assertTrue(n.shouldMentionInChat());
+        BuildPlannerPlugin.onUpdateClosed(true, n).run();
+        assertEquals("Closing the automatic one still records it", "0.1.11-beta", p.a.get("lastSeen"));
     }
 
     private static java.awt.Component find(java.awt.Component c, String name)
