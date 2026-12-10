@@ -8,6 +8,13 @@ The version appears in the header's upper-right corner. The subtitle is **Constr
 
 **Validation:** Java 11 bytecode compiled against RuneLite 1.13.3; 61 automated tests pass. All 33 source upgrade totals match the planner's expanded requirements; all 326 material names have bank-item mappings. 649 entries have named game-icon mappings; 272 explicitly show “Image not yet verified”. The previously tested features remain, but this expanded catalogue still needs live-game acceptance testing. Available in the RuneLite Plugin Hub following review of the initial release.
 
+## In development: on-screen checklist (branch `checklist-overlay`)
+- Optional box over the game showing the selected project: builds done, overall material progress, each material with its item picture and have/need amount, and the estimated cost still to buy. Off by default; turn on **Show checklist** under **On-screen checklist** in Build Planner's settings.
+- Colours: green = carried in your inventory, yellow = enough once you count your bank, red = still short. Short materials are listed first. Progress weighs every material equally.
+- Settings: compact view, hide finished materials, show item icons, show cost, rows to show (1–20).
+- Hold **Alt** and drag to move it; RuneLite remembers the position per profile. Right-click it for **Open**, **Next project**, **Toggle compact**, **Hide** and **Configure**.
+- Uses the same numbers as the List tab and updates when you switch projects, edit the plan, your bank or inventory changes, or a setting changes. Version number not yet bumped.
+
 ## Changes in 0.1.9
 
 - List now uses a summary card and separate material cards, with bold names, right-aligned required quantities and divided count/price details. Automatic and manual counts, unknown bank status and copyable shopping lists retain their existing meanings.
