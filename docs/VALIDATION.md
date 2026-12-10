@@ -1,3 +1,17 @@
+# 0.1.10 update — 9 December 2026
+
+84 JUnit tests pass (`gradle test`, full dependency resolution), compiled to Java 11 bytecode against RuneLite client 1.13.10. The 61 tests from 0.1.9 still pass, except the old sidebar-notice test, which was replaced along with that notice. 24 new tests cover the on-screen checklist model (carried/banked/short/unknown states, hiding materials ready in inventory while bank-only rows stay listed, row limit, manual counts, build counts, equal-weight progress, gp formatting), the overlay (percent rounding, the view menu entry offering the other view, movable but not resizable, stable name) and settings (checklist off by default, setting label and saved key), plus the 0.1.10-beta release notice (shown after 0.1.9 and on fresh profiles, hidden after acknowledgement). Update message (9 tests): shown once after an upgrade and on fresh profiles, not after acknowledgement; showing alone never records the version; reopening the sidebar in a session doesn't stack windows; closing the client before closing the window shows it again next session; each RuneLite profile acknowledges separately; one chat line per session that doesn't acknowledge; saved projects count as a returning player; the message parser; the bundled text is short and mentions off-by-default, the settings, 0.1.11-beta, the Info tab and GitHub; and the Turn on checklist / Got it buttons. Live-test fix: with an empty inventory the game may have no inventory container yet, so counts stayed unknown after opening the bank until an item entered the inventory; once the bank is seen, a missing inventory container now counts as empty (new test).
+
+The overlay was also rendered off-screen with RuneLite's own fonts and overlay components to check layout. No live game login was run here.
+
+# 0.1.10 acceptance checks
+
+1. Update message. Use a test profile whose lastSeenVersion is 0.1.9-beta (or a test profile with it unset). Do not wipe your main settings. Log in: one orange chat line should say Build Planner was updated. Open the sidebar: the "Build Planner updated to 0.1.10-beta" window appears. Close and reopen the sidebar without closing the window: no second window. Click **Turn on checklist**: the box appears and Show checklist is ticked in settings. Restart: no window, no chat line. On another test profile, try **Got it**, Esc and × in turn. With the checklist already on, the button reads "Checklist is on" and is greyed out.
+2. Turn on Show checklist. Check icons load, colours (green carried, yellow with bank, red short), cost line, compact view, rows 1–20 and Hide materials ready in inventory.
+3. Move it with Alt+drag, restart, and confirm the position is kept. Hold Shift and right-click it to try every menu entry (RuneLite only shows overlay menu entries while Shift is held; a plain right-click shows the normal game menu).
+4. Switch projects, edit the plan, open the bank and change your inventory: the box should follow each change. Check manual-count projects and the bank-unknown message.
+5. Switch RuneLite profiles and confirm each keeps its own projects, settings and position. Re-check the 0.1.9 features for regressions.
+
 # 0.1.9 update — 16 November 2026
 
 61 JUnit tests pass, compiled to Java 11 bytecode against RuneLite 1.13.3. New tests exercise real Swing release-notice dismissal and acknowledgement, automatic material cards with unknown and known counts/prices, manual Have all controls, and catalogue-wide placeholder removal with functional-description spot checks. The original 57 tests still pass.

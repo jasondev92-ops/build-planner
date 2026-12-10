@@ -64,8 +64,10 @@ final class LiveSupplies
         }
         if (inventoryDirty || !inventoryKnown || bankDirty) {
             ItemContainer container=client.getItemContainer(InventoryID.INV);
-            if (container!=null) {
-                Map<Integer,Long> next=copy(container);
+            // The game may not create an inventory container until the first item enters it.
+            // Once the bank has loaded we are fully logged in, so a missing container means an empty inventory.
+            Map<Integer,Long> next=container!=null ? copy(container) : bankAt>0 ? Map.of() : null;
+            if (next!=null) {
                 changed |= !inventoryKnown || !next.equals(inventory);
                 inventory=next; inventoryKnown=true;
             }

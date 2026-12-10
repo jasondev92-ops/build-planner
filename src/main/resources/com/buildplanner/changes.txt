@@ -1,4 +1,13 @@
-0.1.9-beta
+0.1.10-beta
+
+• New optional on-screen checklist: your selected project's materials in a small box over the game. Turn it on in Build Planner's settings under On-screen checklist.
+• Each material shows its item picture and have/need amount: green when carried, yellow when your bank makes up the rest, red when still short. Short materials come first.
+• Builds done, overall progress and the estimated cost still to buy, with a compact view when you want less on screen.
+• Hold Alt and drag to move it; RuneLite remembers where you put it. Hold Shift and right-click it to open Build Planner, show the next project, switch compact view, hide it or open its settings.
+• Settings: hide materials ready in inventory, item icons, cost and rows to show. The on-screen checklist is off by default.
+• After an update, a short message now opens the first time you open Build Planner, with a button to turn on the checklist. A chat line at login points you to it.
+
+Previously in 0.1.9
 
 • A tidier List tab: separate summary and material cards, with required quantities beside each material name.
 • What's new is always available here in Info. The sidebar notice can be dismissed once per version.

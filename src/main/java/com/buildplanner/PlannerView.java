@@ -40,7 +40,6 @@ public final class PlannerView extends JPanel
     // Presentation state only; weak keys avoid retaining removed builds or old profiles.
     private final java.util.Map<Planner.Entry, Boolean> collapsed = new java.util.WeakHashMap<>();
     private final JPanel materials = stack();
-    private final JPanel releaseNotice = new JPanel(new BorderLayout(0, 3));
     private final JLabel status = new JLabel(" ");
     private final JTabbedPane tabs = new JTabbedPane();
     private final JButton add;
@@ -83,7 +82,6 @@ public final class PlannerView extends JPanel
         header.add(area("Recipes & shopping lists\nConstruction & Sailing"));
         projects.setMaximumSize(new Dimension(Integer.MAX_VALUE, 28)); header.add(projects);
         header.add(row(button("New", this::newProject), button("Rename", this::renameProject), button("Delete", this::deleteProject)));
-        releaseNotice.setVisible(false); header.add(releaseNotice);
         add(header, BorderLayout.NORTH);
         projects.addActionListener(e -> {
             if (!refreshing && projects.getSelectedItem() != null) {
@@ -170,7 +168,7 @@ public final class PlannerView extends JPanel
         help.add(news); help.add(Box.createVerticalStrut(8));
         if (!ReleaseInfo.feedbackUrl().isEmpty())
             help.add(button("Suggestions & bug reports", () -> openLink.accept(ReleaseInfo.feedbackUrl())));
-        help.add(area("CATALOGUE COVERAGE\n921 recipe/build-action entries from the supplied Construction experience table, including 182 Sailing entries. All 960 source rows accounted for: 921 recipes, 33 upgrade totals represented by chains, and six activities without material recipes. Snapshot checked 23 October 2026.\n\n649 named game-icon mappings; 272 entries show Image not yet verified. Some entries are alternate methods or cosmetics. Quantities mean build/crafting actions, not guaranteed output-item counts. Crafted components are not expanded automatically. This covers the supplied table, not every recipe in the game.\n\nAutomatic counts use your bank and inventory after opening the bank this session. Manual mode retains counts set aside per project. Ship cargo, pouches, and other special storage are not scanned. Counts are not reservations across projects. Prices are cached estimates, not guaranteed offers. Projects are saved in your RuneLite configuration profile and may follow its sync settings. Development and Plugin Hub installations using the same profile share those saved projects. A profile without saved planner data starts with an empty project.\n\nBring a hammer and saw for ordinary builds. Check the linked source for room, quest, hotspot and operating requirements. Level marks check your current boosted levels; a question mark means unavailable. Crystal saw and other tool bonuses, quests and other skill requirements are not checked. Island docking requirements are listed in the item notes.\n\nEach planned line represents a separate build. Avoid selecting both a full upgrade chain and its lower steps unless you intend to build both. Generic house nails are listed separately from fixed-metal Sailing nails. Bring extras for bending.\n\nMark complete removes a whole planned line from remaining materials; Undo restores it. Manual owned counts are not deducted automatically. Enable Automatic bank highlighting through the gear beside Build Planner in RuneLite settings. Highlighting follows unfinished builds in the selected project.\n\nThis plugin performs no gameplay actions."));
+        help.add(area("CATALOGUE COVERAGE\n921 recipe/build-action entries from the supplied Construction experience table, including 182 Sailing entries. All 960 source rows accounted for: 921 recipes, 33 upgrade totals represented by chains, and six activities without material recipes. Snapshot checked 23 October 2026.\n\n649 named game-icon mappings; 272 entries show Image not yet verified. Some entries are alternate methods or cosmetics. Quantities mean build/crafting actions, not guaranteed output-item counts. Crafted components are not expanded automatically. This covers the supplied table, not every recipe in the game.\n\nAutomatic counts use your bank and inventory after opening the bank this session. Manual mode retains counts set aside per project. Ship cargo, pouches, and other special storage are not scanned. Counts are not reservations across projects. Prices are cached estimates, not guaranteed offers. Projects are saved in your RuneLite configuration profile and may follow its sync settings. Development and Plugin Hub installations using the same profile share those saved projects. A profile without saved planner data starts with an empty project.\n\nBring a hammer and saw for ordinary builds. Check the linked source for room, quest, hotspot and operating requirements. Level marks check your current boosted levels; a question mark means unavailable. Crystal saw and other tool bonuses, quests and other skill requirements are not checked. Island docking requirements are listed in the item notes.\n\nEach planned line represents a separate build. Avoid selecting both a full upgrade chain and its lower steps unless you intend to build both. Generic house nails are listed separately from fixed-metal Sailing nails. Bring extras for bending.\n\nMark complete removes a whole planned line from remaining materials; Undo restores it. Manual owned counts are not deducted automatically. Enable Automatic bank highlighting through the gear beside Build Planner in RuneLite settings. Highlighting follows unfinished builds in the selected project. The optional on-screen checklist is in the same settings; hold Alt and drag it to move it, or hold Shift and right-click it for quick options.\n\nThis plugin performs no gameplay actions."));
         tabs.addTab("Info", scroll(help)); add(tabs, BorderLayout.CENTER);
         tabs.addChangeListener(e -> { if (tabs.getSelectedIndex()==2 && materialsDirty) refreshMaterials(); });
         status.setFont(status.getFont().deriveFont(10f)); add(status, BorderLayout.SOUTH);
@@ -208,24 +206,6 @@ public final class PlannerView extends JPanel
         line.setMaximumSize(new Dimension(Integer.MAX_VALUE, 1));
         line.setForeground(new Color(65, 68, 72));
         return line;
-    }
-    /** Notice stays inside the sidebar and is acknowledged only by an explicit user action. */
-    void configureReleaseNotice(String lastSeen, Runnable acknowledge)
-    {
-        releaseNotice.removeAll();
-        releaseNotice.setVisible(ReleaseInfo.isNewFor(lastSeen));
-        if (!releaseNotice.isVisible()) return;
-        releaseNotice.add(new JLabel("Updated to v" + ReleaseInfo.version()), BorderLayout.NORTH);
-        Runnable dismiss = () -> {
-            acknowledge.run();
-            releaseNotice.setVisible(false); revalidate(); repaint();
-        };
-        releaseNotice.add(row(button("What's new", () -> {
-            dismiss.run(); tabs.setSelectedIndex(3);
-            JScrollPane info = (JScrollPane) tabs.getComponentAt(3);
-            SwingUtilities.invokeLater(() -> info.getVerticalScrollBar().setValue(0));
-        }), button("Dismiss", dismiss)), BorderLayout.SOUTH);
-        revalidate(); repaint();
     }
     private static JPanel row(Component... components)
     {
@@ -269,6 +249,15 @@ public final class PlannerView extends JPanel
             try { action.run(); }
             catch (RuntimeException ex) { JOptionPane.showMessageDialog(this, ex.getMessage(), "Build Planner", JOptionPane.ERROR_MESSAGE); }
         }); return b;
+    }
+    /** Selects the next project in the list (wrapping), as if picked from the project menu. EDT only. */
+    public void selectNextProject()
+    {
+        java.util.List<Planner.Project> all = planner.state.projects;
+        if (all.size() < 2) return;
+        int next = (all.indexOf(planner.current()) + 1) % all.size();
+        planner.select(all.get(next)); refreshProjects(); changed();
+        status.setText("Showing " + planner.current().name);
     }
     private void refreshProjects()
     {
@@ -576,7 +565,6 @@ public final class PlannerView extends JPanel
         materials.add(Box.createVerticalGlue()); materials.revalidate(); materials.repaint();
     }
     // Package-private hooks for real-component UI regression tests.
-    boolean releaseNoticeVisible() { return releaseNotice.isVisible(); }
     int selectedTab() { return tabs.getSelectedIndex(); }
     void selectPlanRoom(String name) { planRoom.setSelectedItem(name); }
     void selectRoom(String name) { room.setSelectedItem(name); }

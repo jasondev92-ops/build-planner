@@ -30,6 +30,16 @@ public final class BuildPlannerPlugin extends Plugin
     @Inject private net.runelite.client.config.RuneLiteConfig runeLiteConfig;
     @Inject private net.runelite.client.ui.overlay.OverlayManager overlayManager;
     @Inject private BuildBankOverlay bankOverlay;
+    @Inject private ProjectChecklistOverlay checklistOverlay;
+    @Inject private BuildPlannerConfig pluginConfig;
+    @Inject private net.runelite.client.chat.ChatMessageManager chatMessages;
+    static final String LAST_SEEN_VERSION = "lastSeenVersion";
+    // Reads the active profile's value each time, so switching profiles is handled automatically.
+    private final UpdateNotice updateNotice = new UpdateNotice(ReleaseInfo.version(),
+        () -> config.getConfiguration(GROUP, LAST_SEEN_VERSION),
+        version -> config.setConfiguration(GROUP, LAST_SEEN_VERSION, version));
+    private volatile ChecklistModel checklist = ChecklistModel.EMPTY;
+    private Planner planner;
     private volatile java.util.Set<Integer> bankItems = java.util.Set.of();
     private int construction = -1, sailing = -1;
     private volatile LiveSupplies live;
@@ -37,9 +47,31 @@ public final class BuildPlannerPlugin extends Plugin
     @com.google.inject.Provides
     BuildPlannerConfig provideConfig(ConfigManager manager) { return manager.getConfig(BuildPlannerConfig.class); }
     java.util.Set<Integer> bankItems() { return bankItems; }
+    ChecklistModel checklist() { return checklist; }
     private void publishPlan(Planner planner)
     {
         bankItems = requiredItemIds(planner, materialMappings);
+        refreshChecklist();
+    }
+    /** EDT only: rebuilds the overlay's read-only model from the same numbers the List tab uses. */
+    private void refreshChecklist()
+    {
+        Planner current = planner;
+        if (current == null || materialMappings == null) { checklist = ChecklistModel.EMPTY; return; }
+        Planner.Project project = current.current();
+        java.util.List<Supplies.Row> rows = materialMappings.calculate(current.materials(), project.manualCounts, snapshot);
+        checklist = ChecklistModel.build(project, rows, materialMappings.items,
+            pluginConfig.checklistHideFinished(), pluginConfig.checklistRows());
+    }
+    // Overlay Shift+right-click actions arrive on the client thread; planner and Swing work moves to the EDT.
+    void openPanel() { SwingUtilities.invokeLater(() -> { if (navigation != null) toolbar.openPanel(navigation); }); }
+    void selectNextProject() { SwingUtilities.invokeLater(() -> { if (view != null) view.selectNextProject(); }); }
+    void toggleCompactChecklist()
+    { config.setConfiguration(GROUP, BuildPlannerConfig.CHECKLIST_COMPACT, !pluginConfig.checklistCompact()); }
+    void hideChecklist() { config.setConfiguration(GROUP, BuildPlannerConfig.SHOW_CHECKLIST, false); }
+    @Subscribe public void onConfigChanged(net.runelite.client.events.ConfigChanged event)
+    {
+        if (GROUP.equals(event.getGroup())) SwingUtilities.invokeLater(this::refreshChecklist);
     }
     static java.util.Set<Integer> requiredItemIds(Planner planner, Supplies mappings)
     {
@@ -65,11 +97,18 @@ public final class BuildPlannerPlugin extends Plugin
                 if (live != holder[0]) return;
                 snapshot = next;
                 if (view != null) view.updateSupplies(next);
+                refreshChecklist();
             }));
         live = holder[0];
         overlayManager.add(bankOverlay);
+        overlayManager.add(checklistOverlay);
         Runnable init = () -> {
-            panel = new PluginPanel(false) { private static final long serialVersionUID = 1L; };
+            panel = new PluginPanel(false)
+            {
+                private static final long serialVersionUID = 1L;
+                // Called by RuneLite on the EDT whenever the Build Planner sidebar is opened.
+                @Override public void onActivate() { showUpdateIfNew(); }
+            };
             panel.setLayout(new BorderLayout());
             try { mount(catalogue); }
             catch (RuntimeException failure) { showRecovery(catalogue); }
@@ -79,8 +118,21 @@ public final class BuildPlannerPlugin extends Plugin
         if (SwingUtilities.isEventDispatchThread()) init.run(); else SwingUtilities.invokeAndWait(init);
     }
 
+    /** EDT only. Shows the one-time update window the first time the sidebar opens after an update. */
+    private void showUpdateIfNew()
+    {
+        if (!updateNotice.shouldShowOnOpen()) return;
+        updateNotice.markShown();
+        String title = Announcement.title(config.getConfiguration(GROUP, LAST_SEEN_VERSION),
+            config.getConfiguration(GROUP, STATE) != null, ReleaseInfo.version());
+        Runnable turnOn = pluginConfig.showChecklist() ? null
+            : () -> config.setConfiguration(GROUP, BuildPlannerConfig.SHOW_CHECKLIST, true);
+        UpdateDialog.show(panel, title, Announcement.load(), turnOn, updateNotice::acknowledge);
+    }
+
     @Subscribe public void onProfileChanged(ProfileChanged event)
     {
+        updateNotice.profileChanged();
         SwingUtilities.invokeLater(() -> {
             if (panel == null) return;
             try { mount(catalogue); }
@@ -91,6 +143,7 @@ public final class BuildPlannerPlugin extends Plugin
     private void mount(Catalogue catalogue)
     {
         Planner planner = Planner.decode(catalogue, gson, config.getConfiguration(GROUP, STATE));
+        this.planner = planner;
         panel.removeAll();
         view = new PlannerView(gson, catalogue, planner,
             () -> { config.setConfiguration(GROUP, STATE, planner.encode(gson)); publishPlan(planner); }, LinkBrowser::browse,
@@ -99,8 +152,6 @@ public final class BuildPlannerPlugin extends Plugin
                 if (image == null) ready.accept(null);
                 else image.onLoaded(() -> ready.accept(image));
             });
-        view.configureReleaseNotice(config.getConfiguration(GROUP, "lastSeenVersion"),
-            () -> config.setConfiguration(GROUP, "lastSeenVersion", ReleaseInfo.version()));
         publishPlan(planner);
         view.updateLevels(construction, sailing);
         view.updateSupplies(snapshot);
@@ -110,7 +161,7 @@ public final class BuildPlannerPlugin extends Plugin
 
     private void showRecovery(Catalogue catalogue)
     {
-        view = null; bankItems = java.util.Set.of();
+        view = null; planner = null; bankItems = java.util.Set.of(); checklist = ChecklistModel.EMPTY;
         panel.removeAll();
         JTextArea message = new JTextArea("Your saved project data could not be loaded. It has not been overwritten. You can disable this plugin to preserve it, or back it up and start a fresh planner below.");
         message.setLineWrap(true); message.setWrapStyleWord(true); message.setEditable(false);
@@ -127,10 +178,11 @@ public final class BuildPlannerPlugin extends Plugin
 
     @Override protected void shutDown() throws Exception
     {
-        live = null; bankItems = java.util.Set.of();
+        live = null; bankItems = java.util.Set.of(); checklist = ChecklistModel.EMPTY;
         overlayManager.remove(bankOverlay);
+        overlayManager.remove(checklistOverlay);
         Runnable stop = () -> {
-            view = null; snapshot = Supplies.Snapshot.empty(); construction = -1; sailing = -1;
+            view = null; planner = null; snapshot = Supplies.Snapshot.empty(); construction = -1; sailing = -1;
             if (navigation != null) toolbar.removeNavigation(navigation);
             navigation = null; panel = null;
         };
@@ -156,10 +208,24 @@ public final class BuildPlannerPlugin extends Plugin
         });
     }
     @Subscribe public void onGameStateChanged(net.runelite.api.events.GameStateChanged event)
-    { LiveSupplies current=live; if (current!=null) {
+    {
+        if (event.getGameState()==net.runelite.api.GameState.LOGGED_IN && updateNotice.shouldMentionInChat()) {
+            updateNotice.markMentionedInChat();
+            chatMessages.queue(net.runelite.client.chat.QueuedMessage.builder()
+                .type(net.runelite.api.ChatMessageType.GAMEMESSAGE)
+                .runeLiteFormattedMessage(updateChatLine(ReleaseInfo.version()))
+                .build());
+        }
+        LiveSupplies current=live; if (current!=null) {
         current.stateChanged(event.getGameState());
         if (event.getGameState()!=net.runelite.api.GameState.LOGGED_IN) publishLevels(current,-1,-1);
     } }
+
+    static String updateChatLine(String version)
+    {
+        return "<col=ff981f>Build Planner was updated to " + version
+            + ".</col> Open Build Planner in the sidebar to see what's new.";
+    }
 
     private static BufferedImage icon()
     {

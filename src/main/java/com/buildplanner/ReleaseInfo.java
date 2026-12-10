@@ -9,7 +9,8 @@ final class ReleaseInfo
     private static final Properties VALUES = load();
     static String version() { return VALUES.getProperty("version", "Development build"); }
     static String feedbackUrl() { return VALUES.getProperty("feedbackUrl", "").strip(); }
-    static boolean isNewFor(String lastSeen) { return !version().equals(lastSeen); }
+    static boolean isNewFor(String lastSeen) { return isNewFor(lastSeen, version()); }
+    static boolean isNewFor(String lastSeen, String version) { return !version.equals(lastSeen); }
     static String changes()
     {
         try (InputStream in = ReleaseInfo.class.getResourceAsStream("/com/buildplanner/changes.txt")) {

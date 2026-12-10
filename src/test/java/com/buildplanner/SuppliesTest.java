@@ -104,6 +104,32 @@ public class SuppliesTest
     }
     private static ItemContainer container(Item... items)
     { return proxy(ItemContainer.class,(n,a)->n.equals("getItems")?items:null); }
+    @Test public void emptyInventoryWithNoContainerCountsOnceBankIsSeen()
+    {
+        boolean[] open={false};
+        ItemContainer bank=container(new Item(8778,10));
+        Widget widget=proxy(Widget.class,(n,a)->n.equals("isHidden")?!open[0]:null);
+        Client client=proxy(Client.class,(n,a)->{
+            if (n.equals("getGameState"))return GameState.LOGGED_IN;
+            if (n.equals("getAccountHash"))return 10L;
+            if (n.equals("getWidget"))return widget;
+            if (n.equals("getItemContainer"))return a[0].equals(InventoryID.BANK)?bank:null; // empty inventory: no container yet
+            return null;
+        });
+        java.util.function.IntFunction<ItemComposition> defs=id->proxy(ItemComposition.class,(n,a)->{
+            if(n.equals("getPlaceholderTemplateId")||n.equals("getNote"))return -1;
+            if(n.equals("isGeTradeable"))return true;
+            return null;
+        });
+        List<Supplies.Snapshot> received=new ArrayList<>();
+        LiveSupplies live=new LiveSupplies(client,defs,id->500L,()->false,supplies,received::add);
+        live.tick();
+        assertFalse("Before the bank is seen, an empty inventory is still unknown",received.get(received.size()-1).countsKnown());
+        open[0]=true; live.tick();
+        Supplies.Snapshot last=received.get(received.size()-1);
+        assertTrue("Opening the bank alone must make counts known",last.countsKnown());
+        assertTrue(last.inventory.isEmpty()); assertEquals(Long.valueOf(10),last.bank.get(8778));
+    }
     @Test public void clientEventsNormalizeNotesIgnorePlaceholdersAndIsolateAccounts()
     {
         long[] account={10};boolean[] open={false};

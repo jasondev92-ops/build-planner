@@ -153,7 +153,7 @@ public class FeaturesTest
     {
         assertEquals(739,catalogue.search("","Construction","All boats").size());
         assertEquals(182,catalogue.search("","Sailing","All boats").size());
-        assertEquals("0.1.9-beta",ReleaseInfo.version());
+        assertEquals("0.1.10-beta",ReleaseInfo.version());
         assertEquals("https://github.com/jasondev92-ops/build-planner/issues/new/choose",ReleaseInfo.feedbackUrl());
     }
     @Test public void freshProfilesDoNotInheritAnotherProfilesSavedPlan()
@@ -202,27 +202,6 @@ public class FeaturesTest
             assertFalse(v.roomFilterEnabled());assertEquals(182,v.recipeList().getModel().getSize());
             v.selectCategory("Construction");assertTrue(v.roomFilterEnabled());
             assertEquals(739,v.recipeList().getModel().getSize());
-        });
-    }
-    @Test public void releaseNoticeOnlyAcknowledgesExplicitAction() throws Exception
-    {
-        SwingUtilities.invokeAndWait(() -> {
-            java.util.concurrent.atomic.AtomicInteger acknowledgements=new java.util.concurrent.atomic.AtomicInteger();
-            PlannerView v=new PlannerView(gson,catalogue,Planner.fresh(catalogue),()->{},s->{});
-            v.configureReleaseNotice(null,acknowledgements::incrementAndGet);
-            assertTrue(v.releaseNoticeVisible()); assertEquals(0,acknowledgements.get());
-            v.setSize(242,800);for(int i=0;i<4;i++)PreviewRenderer.layout(v);
-            assertVisibleButtonBounds(v,"Dismiss");assertVisibleButtonBounds(v,"What's new");
-            assertTrue(clickButton(v,"Dismiss"));
-            assertFalse(v.releaseNoticeVisible()); assertEquals(1,acknowledgements.get());
-            v.configureReleaseNotice(ReleaseInfo.version(),acknowledgements::incrementAndGet);
-            assertFalse(v.releaseNoticeVisible()); assertEquals(1,acknowledgements.get());
-            v.configureReleaseNotice("0.1.8-beta",acknowledgements::incrementAndGet);
-            assertTrue(v.releaseNoticeVisible());
-            assertTrue(clickButton(v,"What's new"));
-            assertEquals(3,v.selectedTab()); assertFalse(v.releaseNoticeVisible());
-            assertEquals(2,acknowledgements.get());
-            assertTrue(ReleaseInfo.changes().contains(ReleaseInfo.version()));
         });
     }
     @Test public void materialCardsPreserveUnknownAndKnownCountsAndPrices() throws Exception
