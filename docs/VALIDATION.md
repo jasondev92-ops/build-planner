@@ -1,3 +1,17 @@
+# 0.1.10 update — 9 December 2026
+
+74 JUnit tests pass (`gradle test`, full dependency resolution), compiled to Java 11 bytecode against RuneLite client 1.13.10. The 61 tests from 0.1.9 still pass. 13 new tests cover the on-screen checklist model (carried/banked/short/unknown states, hiding materials ready in inventory while bank-only rows stay listed, row limit, manual counts, build counts, equal-weight progress, gp formatting), the overlay (percent rounding, movable but not resizable, stable name) and settings (checklist off by default, setting label and saved key), plus the 0.1.10-beta release notice (shown after 0.1.9 and on fresh profiles, hidden after acknowledgement).
+
+The overlay was also rendered off-screen with RuneLite's own fonts and overlay components to check layout. No live game login was run here.
+
+# 0.1.10 acceptance checks
+
+1. Run Gradle test, then run. Confirm "Updated to v0.1.10-beta" appears on a profile that acknowledged 0.1.9; What's new opens Info; Dismiss hides it and it stays hidden after a restart.
+2. Turn on Show checklist. Check icons load, colours (green carried, yellow with bank, red short), cost line, compact view, rows 1–20 and Hide materials ready in inventory.
+3. Move it with Alt+drag, restart, and confirm the position is kept. Try every right-click entry.
+4. Switch projects, edit the plan, open the bank and change your inventory: the box should follow each change. Check manual-count projects and the bank-unknown message.
+5. Switch RuneLite profiles and confirm each keeps its own projects, settings and position. Re-check the 0.1.9 features for regressions.
+
 # 0.1.9 update — 16 November 2026
 
 61 JUnit tests pass, compiled to Java 11 bytecode against RuneLite 1.13.3. New tests exercise real Swing release-notice dismissal and acknowledgement, automatic material cards with unknown and known counts/prices, manual Have all controls, and catalogue-wide placeholder removal with functional-description spot checks. The original 57 tests still pass.

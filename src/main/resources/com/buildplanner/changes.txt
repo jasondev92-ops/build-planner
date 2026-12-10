@@ -4,7 +4,7 @@
 • Each material shows its item picture and have/need amount: green when carried, yellow when your bank makes up the rest, red when still short. Short materials come first.
 • Builds done, overall progress and the estimated cost still to buy, with a compact view when you want less on screen.
 • Hold Alt and drag to move it; RuneLite remembers where you put it. Right-click it to open Build Planner, show the next project, switch compact view, hide it or open its settings.
-• Settings: hide materials ready in inventory, item icons, cost and rows to show. Everything stays off until you turn it on.
+• Settings: hide materials ready in inventory, item icons, cost and rows to show. The on-screen checklist is off by default.
 
 Previously in 0.1.9
 

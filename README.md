@@ -6,9 +6,9 @@ A RuneLite sidebar for Construction and Sailing recipes, saved projects, combine
 
 The version appears in the header's upper-right corner. The subtitle is **Construction & Sailing**. Use **Info → Suggestions & bug reports** to open [the feedback forms](https://github.com/jasondev92-ops/build-planner/issues/new/choose).
 
-**Validation:** Java 11 bytecode compiled against RuneLite 1.13.3; 61 automated tests pass. All 33 source upgrade totals match the planner's expanded requirements; all 326 material names have bank-item mappings. 649 entries have named game-icon mappings; 272 explicitly show “Image not yet verified”. The previously tested features remain, but this expanded catalogue still needs live-game acceptance testing. Available in the RuneLite Plugin Hub following review of the initial release.
+**Validation:** Java 11 bytecode compiled against RuneLite 1.13.10; 74 automated tests pass (0.1.10-beta, including the on-screen checklist). All 33 source upgrade totals match the planner's expanded requirements; all 326 material names have bank-item mappings. 649 entries have named game-icon mappings; 272 explicitly show “Image not yet verified”. The previously tested features remain, but this expanded catalogue still needs live-game acceptance testing. Available in the RuneLite Plugin Hub following review of the initial release.
 
-## Changes in 0.1.10 (pending Jason's approval of the version number)
+## Changes in 0.1.10
 - Optional box over the game showing the selected project: builds done, overall material progress, each material with its item picture and have/need amount, and the estimated cost still to buy. Off by default; turn on **Show checklist** under **On-screen checklist** in Build Planner's settings.
 - Colours: green = carried in your inventory, yellow = enough once you count your bank, red = still short. Short materials are listed first. Progress weighs every material equally.
 - Settings: compact view, hide materials ready in inventory, show item icons, show cost, rows to show (1–20). "Hide materials ready in inventory" removes a row only once your inventory holds the full amount; materials that are complete only with your bank (yellow) stay listed until you withdraw them.
