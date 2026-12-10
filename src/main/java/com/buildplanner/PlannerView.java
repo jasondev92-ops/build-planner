@@ -25,7 +25,19 @@ public final class PlannerView extends JPanel
 {
     private static final long serialVersionUID = 1L;
     private static final String[] TAB_NAMES = {"Find", "Plan", "List", "Info"};
-    private static final int PLAN_TITLE_WIDTH = 96;
+    private static final int LEVELS_WIDTH = 120;
+    /** Room for a Plan card's title between its picture and fold arrow, so long words never get cut off. */
+    private static int planTitleWidth() { return CARD_WIDTH - CARD_ICON_W - control() - 44; }
+    /** The result list shows up to 5 rows (3 at large text) and shrinks when fewer recipes match, leaving room for the card. */
+    private void sizeResults(int matches)
+    {
+        if (resultScroll == null) return;
+        int rows = Math.max(1, Math.min(matches, roomy() ? 3 : 5));
+        Dimension size = new Dimension(190, rows * rowHeight() + 2);
+        if (!size.equals(resultScroll.getPreferredSize())) { resultScroll.setPreferredSize(size); resultScroll.revalidate(); }
+    }
+    /** Two lines of text plus padding: recipe rows grow with the Text size setting. */
+    private static int rowHeight() { return Math.max(34, 2 * line() + 8); }
     private static final int ROW_ICON_W = 27, ROW_ICON_H = 24, CARD_ICON_W = 36, CARD_ICON_H = 32, MAT_ICON_W = 22, MAT_ICON_H = 20;
 
     private final Catalogue catalogue;
@@ -64,7 +76,7 @@ public final class PlannerView extends JPanel
     private final JCheckBox scratch = new JCheckBox("Include earlier upgrades");
     private final SpinnerNumberModel quantity = new SpinnerNumberModel(1, 1, Planner.MAX_QUANTITY, 1);
     private final Stepper findStepper = new Stepper("findQuantity");
-    private JScrollPane detailScroll;
+    private JScrollPane detailScroll, resultScroll;
     private final JButton add = primary("Add to plan");
     private final JButton wiki = button("Wiki");
     private String picturedRecipe;
@@ -85,6 +97,8 @@ public final class PlannerView extends JPanel
     private BooleanSupplier bankHighlightOn;
     private Consumer<Boolean> setBankHighlight;
     private boolean refocusCountMode;
+    private Runnable showUpdate;
+    private JButton updateButton;
 
     private final JLabel status = label(" ", small(), MUTED);
     private boolean refreshing;
@@ -117,6 +131,7 @@ public final class PlannerView extends JPanel
         tabBody.add(scroll(materials), "List");
         tabBody.add(scroll(infoTab()), "Info");
         add(tabBody, BorderLayout.CENTER);
+        status.setFont(small());
         status.setBorder(BorderFactory.createEmptyBorder(3, 8, 4, 8));
         add(status, BorderLayout.SOUTH);
         selectTab(0);
@@ -130,13 +145,20 @@ public final class PlannerView extends JPanel
         JPanel header = new Column(8);
         header.setOpaque(true); header.setBackground(CARD);
         header.setBorder(BorderFactory.createEmptyBorder(9, 8, 0, 8));
-        JPanel titleRow = new JPanel(new BorderLayout()); titleRow.setOpaque(false);
-        titleRow.add(label("Build Planner", bold(), WHITE), BorderLayout.CENTER);
         JLabel version = label("v" + ReleaseInfo.version(), small(), MUTED);
         version.setToolTipText("Build Planner version " + ReleaseInfo.version());
-        titleRow.add(version, BorderLayout.EAST);
-        titleRow.setMaximumSize(new Dimension(Integer.MAX_VALUE, 18));
-        header.add(titleRow);
+        JLabel title = label("Build Planner", bold(), WHITE);
+        if (!fitsInRow(FULL_WIDTH, 6, title, version)) {
+            // Large text: the version gets its own line so the title is never cut off.
+            header.add(title);
+            header.add(version);
+        } else {
+            JPanel titleRow = new JPanel(new BorderLayout()); titleRow.setOpaque(false);
+            titleRow.add(title, BorderLayout.CENTER);
+            titleRow.add(version, BorderLayout.EAST);
+            titleRow.setMaximumSize(new Dimension(Integer.MAX_VALUE, line() + 4));
+            header.add(titleRow);
+        }
 
         JPanel projectRow = new JPanel(new BorderLayout(4, 0)); projectRow.setOpaque(false);
         projects.setToolTipText("Your projects. Each keeps its own builds and counts.");
@@ -152,7 +174,8 @@ public final class PlannerView extends JPanel
         more.addActionListener(e -> menu.show(more, 0, more.getHeight()));
         projectButtons.add(create); projectButtons.add(more);
         projectRow.add(projectButtons, BorderLayout.EAST);
-        projectRow.setMaximumSize(new Dimension(Integer.MAX_VALUE, 26));
+        projects.setFont(small());
+        projectRow.setMaximumSize(new Dimension(Integer.MAX_VALUE, control()));
         header.add(projectRow);
         projects.addActionListener(e -> {
             if (!refreshing && projects.getSelectedItem() != null) {
@@ -172,7 +195,7 @@ public final class PlannerView extends JPanel
             });
             tabLabels[i] = t; tabRow.add(t);
         }
-        tabRow.setMaximumSize(new Dimension(Integer.MAX_VALUE, 28));
+        tabRow.setMaximumSize(new Dimension(Integer.MAX_VALUE, control() + 2));
         tabRow.setName("tabRow");
         tabRow.setToolTipText("Tabs: use Left and Right to switch");
         tabRow.getAccessibleContext().setAccessibleName("Build Planner tabs");
@@ -208,8 +231,8 @@ public final class PlannerView extends JPanel
         search.setIcon(IconTextField.Icon.SEARCH);
         search.setBackground(CARD);
         search.setToolTipText("Search recipes or materials");
-        search.setPreferredSize(new Dimension(100, 28));
-        search.setMaximumSize(new Dimension(Integer.MAX_VALUE, 28));
+        search.setPreferredSize(new Dimension(100, control() + 2));
+        search.setMaximumSize(new Dimension(Integer.MAX_VALUE, control() + 2));
         filters.add(search);
         category.setToolTipText("Show all recipes, house Construction only, or Sailing only. Left and Right change it.");
         category.getAccessibleContext().setAccessibleName("Recipe type");
@@ -220,24 +243,26 @@ public final class PlannerView extends JPanel
         boat.setToolTipText("Show recipes for one boat.");
         boat.setVisible(false);
         shortcut.setToolTipText("Within my levels checks your current boosted levels. Have materials checks your counted supplies.");
-        JPanel choices = new JPanel(new GridLayout(1, 2, 4, 0)); choices.setOpaque(false);
+        for (JComboBox<String> box : List.of(room, boat, shortcut, planRoom)) box.setFont(small());
+        // Side by side normally; stacked at large text so "Within my levels" is never cut off.
+        JPanel choices = new JPanel(roomy() ? new GridLayout(2, 1, 0, 4) : new GridLayout(1, 2, 4, 0)); choices.setOpaque(false);
         JPanel placeSlot = new JPanel(new CardLayout()); placeSlot.setOpaque(false);
         placeSlot.add(room, "room"); placeSlot.add(boat, "boat");
         choices.add(placeSlot); choices.add(shortcut);
-        choices.setMaximumSize(new Dimension(Integer.MAX_VALUE, 26));
+        choices.setMaximumSize(new Dimension(Integer.MAX_VALUE, roomy() ? 2 * control() + 4 : control()));
         filters.add(choices);
-        count.setMaximumSize(new Dimension(Integer.MAX_VALUE, 16));
+        count.setMaximumSize(new Dimension(Integer.MAX_VALUE, line() + 2));
         filters.add(count);
         find.add(filters, BorderLayout.NORTH);
 
         list.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
         list.setBackground(PANEL);
         // Fixed geometry avoids measuring every recipe whenever the search changes; one reused renderer.
-        list.setFixedCellHeight(34);
+        list.setFixedCellHeight(rowHeight());
         list.setFixedCellWidth(190);
         list.setCellRenderer(new RecipeRow());
-        JScrollPane resultScroll = scroll(list);
-        resultScroll.setPreferredSize(new Dimension(190, 6 * 34 + 2));
+        resultScroll = scroll(list);
+        sizeResults(6);
         resultScroll.setBorder(BorderFactory.createEmptyBorder());
 
         JPanel card = SidebarStyle.card(6);
@@ -282,13 +307,22 @@ public final class PlannerView extends JPanel
             Long n = askNumber("How many builds or actions?", (Integer) quantity.getValue(), 1, Planner.MAX_QUANTITY);
             if (n != null) { int q = n.intValue(); quantity.setValue(q); findStepper.show(q); showRecipe(); }
         }));
-        actions.add(findStepper, BorderLayout.WEST);
         add.addActionListener(e -> guard(this::addRecipe));
-        actions.add(add, BorderLayout.CENTER);
         wiki.setToolTipText("Open this recipe on the OSRS Wiki");
         wiki.addActionListener(e -> { if (list.getSelectedValue() != null) openLink.accept(list.getSelectedValue().source); });
-        actions.add(wiki, BorderLayout.EAST);
-        actions.setPreferredSize(new Dimension(190, 28));
+        if (!fitsInRow(FULL_WIDTH, 4, findStepper, add, wiki)) {
+            // Large text: amount and Wiki on one row, Add to plan full width below.
+            JPanel top = new JPanel(new BorderLayout(4, 0)); top.setOpaque(false);
+            top.add(findStepper, BorderLayout.WEST); top.add(wiki, BorderLayout.EAST);
+            actions.setLayout(new GridLayout(2, 1, 0, 4));
+            actions.add(top); actions.add(add);
+            actions.setPreferredSize(new Dimension(190, 2 * control() + 6));
+        } else {
+            actions.add(findStepper, BorderLayout.WEST);
+            actions.add(add, BorderLayout.CENTER);
+            actions.add(wiki, BorderLayout.EAST);
+            actions.setPreferredSize(new Dimension(190, control() + 2));
+        }
         find.add(actions, BorderLayout.SOUTH);
 
         list.addListSelectionListener(e -> {
@@ -348,7 +382,9 @@ public final class PlannerView extends JPanel
         @Override protected void paintComponent(Graphics g)
         {
             Graphics2D g2 = (Graphics2D) g.create();
-            g2.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING, RenderingHints.VALUE_TEXT_ANTIALIAS_OFF);
+            // The pixel game font is drawn crisp; the Clear font is smoothed.
+            g2.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING, SidebarStyle.type().style == BuildPlannerConfig.FontStyle.CLEAR
+                ? RenderingHints.VALUE_TEXT_ANTIALIAS_ON : RenderingHints.VALUE_TEXT_ANTIALIAS_OFF);
             int w = getWidth(), h = getHeight();
             g2.setColor(selected ? ROW_SELECTED : PANEL); g2.fillRect(0, 0, w, h);
             if (selected) { g2.setColor(ORANGE); g2.fillRect(0, 0, 3, h); }
@@ -358,12 +394,12 @@ public final class PlannerView extends JPanel
             g2.setFont(small());
             FontMetrics fm = g2.getFontMetrics();
             int levelWidth = fm.stringWidth(levelText);
-            int right = w - 6 - levelWidth - 6;
             int line = fm.getHeight();
             int top = (h - 2 * line) / 2 + fm.getAscent();
-            g2.setColor(WHITE); g2.drawString(fit(recipe.name, fm, right - x), x, top);
-            g2.setColor(MUTED); g2.drawString(fit(place(recipe), fm, right - x), x, top + line);
-            g2.setColor(levelColor); g2.drawString(levelText, w - 6 - levelWidth, top);
+            // Name gets the whole first line; place and required level share the second.
+            g2.setColor(WHITE); g2.drawString(fit(recipe.name, fm, w - 6 - x), x, top);
+            g2.setColor(MUTED); g2.drawString(fit(place(recipe), fm, w - 6 - levelWidth - 8 - x), x, top + line);
+            g2.setColor(levelColor); g2.drawString(levelText, w - 6 - levelWidth, top + line);
             g2.dispose();
         }
     }
@@ -442,6 +478,7 @@ public final class PlannerView extends JPanel
             scratch.setSelected(false);
         }
         finally { updatingResults = false; }
+        sizeResults(found.size());
         count.setText(found.size() == catalogue.size() ? found.size() + " recipes" : found.size() + " of " + catalogue.size() + " recipes");
         showRecipe();
     }
@@ -502,13 +539,12 @@ public final class PlannerView extends JPanel
     {
         JPanel line = new JPanel(new BorderLayout(6, 0)); line.setOpaque(false);
         line.add(itemIconLabel(name, MAT_ICON_W, MAT_ICON_H), BorderLayout.WEST);
-        JLabel material = label(name, small(), TEXT);
-        material.setToolTipText(name);
-        line.add(material, BorderLayout.CENTER);
+        // Wraps instead of being cut off at large text sizes.
+        line.add(text(name, small(), TEXT), BorderLayout.CENTER);
         JLabel n = label(Long.toString(amount), small(), WHITE);
-        n.setHorizontalAlignment(SwingConstants.RIGHT);
+        n.setHorizontalAlignment(SwingConstants.RIGHT); n.setVerticalAlignment(SwingConstants.TOP);
         line.add(n, BorderLayout.EAST);
-        line.setMaximumSize(new Dimension(Integer.MAX_VALUE, MAT_ICON_H + 2));
+        line.setMaximumSize(new Dimension(Integer.MAX_VALUE, Integer.MAX_VALUE));
         return line;
     }
 
@@ -530,10 +566,10 @@ public final class PlannerView extends JPanel
     private void showLevels(Recipe r)
     {
         if (r == null) { levels.setText(""); return; }
-        StringBuilder s = new StringBuilder("<html>").append(escape(place(r))).append("<br>")
+        StringBuilder s = new StringBuilder("<html><div style='width:" + LEVELS_WIDTH + "px'>").append(escape(place(r))).append("<br>")
             .append(mark(construction, r.construction)).append(" Construction ").append(r.construction);
         if (r.sailing > 0) s.append("<br>").append(mark(sailing, r.sailing)).append(" Sailing ").append(r.sailing);
-        levels.setText(s.append("</html>").toString());
+        levels.setText(s.append("</div></html>").toString());
         levels.setToolTipText(construction < 0 ? "Log in to check your levels." :
             "Current boosted levels: Construction " + construction + ", Sailing " + sailing + ". Other unlocks and tool bonuses are not checked.");
     }
@@ -669,9 +705,16 @@ public final class PlannerView extends JPanel
         top.add(planRoom, BorderLayout.CENTER);
         JLabel summary = label(entries.size() + (entries.size() == 1 ? " build" : " builds") + " · " + done + " done", small(), MUTED);
         summary.setName("planSummary");
-        top.add(summary, BorderLayout.EAST);
-        top.setMaximumSize(new Dimension(Integer.MAX_VALUE, 26));
-        plan.add(top);
+        if (summary.getPreferredSize().width + 100 + 6 > FULL_WIDTH) {
+            // Large text: the room filter gets the full width and the count goes underneath.
+            planRoom.setMaximumSize(new Dimension(Integer.MAX_VALUE, control()));
+            plan.add(planRoom);
+            plan.add(summary);
+        } else {
+            top.add(summary, BorderLayout.EAST);
+            top.setMaximumSize(new Dimension(Integer.MAX_VALUE, control()));
+            plan.add(top);
+        }
         int shown = 0;
         for (Planner.Entry e : entries)
         {
@@ -695,7 +738,7 @@ public final class PlannerView extends JPanel
         icon.setIcon(recipeIcon(r, CARD_ICON_W, CARD_ICON_H, () -> icon.setIcon(recipeIcon(r, CARD_ICON_W, CARD_ICON_H, null))));
         head.add(icon, BorderLayout.WEST);
         JPanel names = new Column(0);
-        JLabel title = label("<html><div style='width:" + PLAN_TITLE_WIDTH + "px'>" + escape(r.label()) + " <font color='" + color(MUTED)
+        JLabel title = label("<html><div style='width:" + planTitleWidth() + "px'>" + escape(r.label()) + " <font color='" + color(MUTED)
             + "'>×" + e.quantity + "</font></div></html>", bold(), e.completed ? MUTED : WHITE);
         title.setName("planTitle:" + r.id);
         names.add(title);
@@ -732,17 +775,26 @@ public final class PlannerView extends JPanel
             Long n = askNumber("How many of " + r.name + "?", e.quantity, 1, Planner.MAX_QUANTITY);
             if (n != null) { planner.quantity(e, n.intValue()); changed(); }
         }));
-        actions.add(stepper, BorderLayout.WEST);
         JButton complete = button(e.completed ? "Undo" : "✓ Mark built");
         complete.setForeground(e.completed ? TEXT : CARRIED);
         complete.setToolTipText(e.completed ? "Put this build's materials back on the List" : "Done building all of these: removes their materials from the List");
         complete.addActionListener(a -> guard(() -> { planner.complete(e, !e.completed); changed(); }));
-        actions.add(complete, BorderLayout.CENTER);
         JButton remove = square("✕", "Remove " + r.label() + " from the plan", SHORT);
         remove.setName("planRemove:" + r.id);
         remove.addActionListener(a -> guard(() -> { planner.remove(e); changed(); }));
-        actions.add(remove, BorderLayout.EAST);
-        actions.setMaximumSize(new Dimension(Integer.MAX_VALUE, 26));
+        if (!fitsInRow(CARD_WIDTH, 4, stepper, button("✓ Mark built"), remove)) {
+            // Large text: amount and remove on one row, Mark built full width below.
+            JPanel top = new JPanel(new BorderLayout(4, 0)); top.setOpaque(false);
+            top.add(stepper, BorderLayout.WEST); top.add(remove, BorderLayout.EAST);
+            actions.setLayout(new GridLayout(2, 1, 0, 4));
+            actions.add(top); actions.add(complete);
+            actions.setMaximumSize(new Dimension(Integer.MAX_VALUE, 2 * control() + 4));
+        } else {
+            actions.add(stepper, BorderLayout.WEST);
+            actions.add(complete, BorderLayout.CENTER);
+            actions.add(remove, BorderLayout.EAST);
+            actions.setMaximumSize(new Dimension(Integer.MAX_VALUE, control()));
+        }
         body.add(actions);
         boolean hidden = collapsed.getOrDefault(e, e.completed);
         body.setVisible(!hidden);
@@ -756,6 +808,17 @@ public final class PlannerView extends JPanel
         return card;
     }
 
+    /** A full-width button whose words wrap onto two lines at large text sizes instead of being cut off. */
+    private static JButton wideButton(String words)
+    {
+        JButton b = button(words);
+        if (!fitsInRow(FULL_WIDTH - 16, 0, b))
+            b.setText("<html><div style='text-align:center;width:" + (FULL_WIDTH - 40) + "px'>" + escape(words) + "</div></html>");
+        int h = Math.max(control() + 4, b.getPreferredSize().height + 6);
+        b.setPreferredSize(new Dimension(100, h));
+        b.setMaximumSize(new Dimension(Integer.MAX_VALUE, h));
+        return b;
+    }
     private static String escape(String s) { return s.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;"); }
 
     // ---------------------------------------------------------------- List
@@ -850,11 +913,13 @@ public final class PlannerView extends JPanel
             JLabel right = label(cost, small(), TEXT); right.setName("materialCost");
             right.setToolTipText(Supplies.summary(rows));
             line.add(right, BorderLayout.EAST);
-            line.setMaximumSize(new Dimension(Integer.MAX_VALUE, 16));
+            line.setMaximumSize(new Dimension(Integer.MAX_VALUE, line() + 2));
             summary.add(line);
         }
-        JPanel buttons = new JPanel(new GridLayout(1, 0, 4, 0)); buttons.setOpaque(false);
         JButton copy = button("Copy list");
+        boolean stack = bankHighlightOn != null && setBankHighlight != null
+            && !fitsInRow((CARD_WIDTH - 4) / 2, 0, button(bankHighlightOn.getAsBoolean() ? "✓ Showing in bank" : "Show in bank"));
+        JPanel buttons = new JPanel(stack ? new GridLayout(0, 1, 0, 4) : new GridLayout(1, 0, 4, 0)); buttons.setOpaque(false);
         copy.setToolTipText("Copy the shopping list, with counts and prices, to paste anywhere");
         copy.addActionListener(e -> {
             Toolkit.getDefaultToolkit().getSystemClipboard().setContents(new StringSelection(shoppingListText()), null);
@@ -871,11 +936,12 @@ public final class PlannerView extends JPanel
             bank.addActionListener(e -> { setBankHighlight.accept(!on); bankHighlightChanged(); refreshMaterials(); });
             buttons.add(bank);
         }
-        buttons.setMaximumSize(new Dimension(Integer.MAX_VALUE, 26));
-        buttons.setPreferredSize(new Dimension(100, 26));
+        int buttonRows = stack ? buttons.getComponentCount() : 1;
+        buttons.setMaximumSize(new Dimension(Integer.MAX_VALUE, buttonRows * (control() + 4)));
+        buttons.setPreferredSize(new Dimension(100, buttonRows * (control() + 4) - 4));
         summary.add(buttons);
         if (!rows.isEmpty())
-            summary.add(label(supplies.priceAt > 0 ? supplies.priceSource + " · updated " + time(supplies.priceAt) : "Prices load after login",
+            summary.add(text(supplies.priceAt > 0 ? supplies.priceSource + " · updated " + time(supplies.priceAt) : "Prices load after login",
                 small(), MUTED));
         materials.add(summary);
 
@@ -924,8 +990,9 @@ public final class PlannerView extends JPanel
         JTextArea detailText = text(line, small(), MUTED);
         middle.add(detailText);
         if (manual) {
-            JPanel buttons = new JPanel(new GridLayout(1, 2, 4, 0)); buttons.setOpaque(false);
             JButton set = button("Set amount");
+            boolean stackManual = !fitsInRow((CARD_WIDTH - ROW_ICON_W - 60) / 2, 0, set);
+            JPanel buttons = new JPanel(stackManual ? new GridLayout(2, 1, 0, 4) : new GridLayout(1, 2, 4, 0)); buttons.setOpaque(false);
             set.addActionListener(e -> guard(() -> {
                 Long n = askNumber("How many " + m.name + " have you set aside?", m.owned, 0, Planner.MAX_OWNED);
                 if (n != null) { planner.owned(m.name, n); changed(); }
@@ -933,8 +1000,9 @@ public final class PlannerView extends JPanel
             JButton all = button("Have all");
             all.addActionListener(e -> guard(() -> { planner.owned(m.name, m.required); changed(); }));
             buttons.add(set); buttons.add(all);
-            buttons.setMaximumSize(new Dimension(Integer.MAX_VALUE, 24));
-            buttons.setPreferredSize(new Dimension(100, 24));
+            int h = stackManual ? 2 * control() + 4 : control();
+            buttons.setMaximumSize(new Dimension(Integer.MAX_VALUE, h));
+            buttons.setPreferredSize(new Dimension(100, h));
             middle.add(buttons);
         }
         card.add(middle, BorderLayout.CENTER);
@@ -960,7 +1028,7 @@ public final class PlannerView extends JPanel
         {
             this.fraction = fraction; this.known = known;
             setName("materialProgress");
-            setPreferredSize(new Dimension(100, 16)); setMaximumSize(new Dimension(Integer.MAX_VALUE, 16));
+            setPreferredSize(new Dimension(100, line() + 4)); setMaximumSize(new Dimension(Integer.MAX_VALUE, line() + 4));
             setFont(small());
             setToolTipText("Equal weight per material, like the on-screen checklist");
         }
@@ -990,7 +1058,7 @@ public final class PlannerView extends JPanel
         help.setBorder(BorderFactory.createEmptyBorder(8, 8, 8, 8));
         String[] notes = ReleaseNotes.split(ReleaseInfo.changes());
         JPanel news = SidebarStyle.card(5); news.setName("whatsNew");
-        news.add(label("What's new in " + ReleaseInfo.version(), bold(), ORANGE));
+        news.add(text("What's new in " + ReleaseInfo.version(), bold(), ORANGE));
         news.add(text(notes[0], small(), TEXT));
         if (!notes[1].isEmpty()) {
             JPanel earlier = SidebarStyle.foldout("Earlier versions", text(notes[1], small(), TEXT), false, ORANGE);
@@ -1003,11 +1071,17 @@ public final class PlannerView extends JPanel
         JPanel topics = new Column(2);
         for (String[] topic : HELP) topics.add(foldout(topic[0], text(topic[1], small(), TEXT), false, topic[0].equals("Catalogue details") ? MUTED : WHITE));
         help.add(topics);
+        JButton again = wideButton("See the update message");
+        again.setName("seeUpdateMessage");
+        again.setToolTipText("Open this version's update message again");
+        again.addActionListener(e -> { if (showUpdate != null) showUpdate.run(); });
+        again.setVisible(false);
+        updateButton = again;
+        help.add(again);
         if (!ReleaseInfo.feedbackUrl().isEmpty()) {
-            JButton feedback = button("Suggestions & bug reports");
+            JButton feedback = wideButton("Suggestions & bug reports");
+            feedback.setName("feedback");
             feedback.setToolTipText("Opens Build Planner's GitHub page in your browser");
-            feedback.setPreferredSize(new Dimension(100, 30));
-            feedback.setMaximumSize(new Dimension(Integer.MAX_VALUE, 30));
             feedback.addActionListener(e -> openLink.accept(ReleaseInfo.feedbackUrl()));
             help.add(feedback);
         }
@@ -1030,6 +1104,10 @@ public final class PlannerView extends JPanel
         {"On-screen checklist and bank", "Turn on the on-screen checklist in Build Planner's settings, under On-screen checklist. Hold Alt and drag "
             + "it to move it. Hold Shift and right-click it for quick options.\n\nShow in bank (List tab) highlights the unfinished materials of the "
             + "selected project in your bank. It's the same as Automatic bank highlighting in settings."},
+        {"Text size and update messages", "Make the text bigger or smaller in Build Planner's settings under Text and display: Text size goes from "
+            + "Small to Extra large, and Font switches between the RuneScape font and a plain Clear font. The on-screen checklist follows "
+            + "RuneLite's own overlay font settings.\n\nUnder Update messages you can turn off the message shown after updates, or tick "
+            + "Show update message again. See the update message below opens it too."},
         {"Saving and profiles", "Projects are saved in your RuneLite profile and follow its sync settings. Development and Plugin Hub installs that "
             + "use the same profile share projects. A profile without saved planner data starts with an empty project."},
         {"Catalogue details", "921 recipe and build-action entries from the OSRS Wiki Construction experience table, including 182 Sailing entries. "
@@ -1048,6 +1126,13 @@ public final class PlannerView extends JPanel
         s.getVerticalScrollBar().setUnitIncrement(16);
         s.getVerticalScrollBar().setPreferredSize(new Dimension(7, 0));
         return s;
+    }
+
+    /** Lets Info's "See the update message" button reopen this version's message. */
+    public void onShowUpdate(Runnable action)
+    {
+        showUpdate = action;
+        if (updateButton != null) updateButton.setVisible(action != null);
     }
 
     // ---------------------------------------------------------------- hooks for real-component UI tests
@@ -1074,7 +1159,7 @@ public final class PlannerView extends JPanel
             if (c instanceof JPanel) {
                 BorderLayout layout = (BorderLayout) ((JPanel) c).getLayout();
                 s.append(((JLabel) layout.getLayoutComponent(BorderLayout.EAST)).getText()).append(" × ")
-                    .append(((JLabel) layout.getLayoutComponent(BorderLayout.CENTER)).getText()).append('\n');
+                    .append(((JTextArea) layout.getLayoutComponent(BorderLayout.CENTER)).getText()).append('\n');
             }
         return s.append(extras.getText()).toString();
     }

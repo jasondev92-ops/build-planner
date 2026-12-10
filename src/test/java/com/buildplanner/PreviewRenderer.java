@@ -31,6 +31,9 @@ public final class PreviewRenderer
             try {
                 // The same look and feel and fonts the RuneLite client installs, so previews match the game.
                 net.runelite.client.ui.laf.RuneLiteLAF.setup();
+                // -Dpreview.size=SMALL|MEDIUM|LARGE|EXTRA_LARGE and -Dpreview.font=RUNESCAPE|CLEAR, like the settings.
+                SidebarStyle.use(BuildPlannerConfig.TextSize.valueOf(System.getProperty("preview.size","MEDIUM")),
+                    BuildPlannerConfig.FontStyle.valueOf(System.getProperty("preview.font","RUNESCAPE")));
                 Catalogue c=Catalogue.load(new Gson());Planner p=Planner.fresh(c);p.rename("House upgrades");
                 p.add("gilded-altar",1,false);p.add("table-armour-stand",2,false);p.add("mahogany-cargo-hold",1,false);
                 p.owned("Mahogany plank",12);p.owned("Mithril nails",64);

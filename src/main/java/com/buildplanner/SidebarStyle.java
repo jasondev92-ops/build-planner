@@ -38,9 +38,96 @@ final class SidebarStyle
     static final Color BAR = new Color(82, 161, 82);
     static final Color BAR_BACK = new Color(61, 54, 45);
 
-    static Font regular() { return FontManager.getRunescapeFont(); }
-    static Font small() { return FontManager.getRunescapeSmallFont(); }
-    static Font bold() { return FontManager.getRunescapeBoldFont(); }
+    /**
+     * The fonts and control sizes for the player's Text size and Font settings. Everything in the sidebar
+     * asks here, so one setting resizes the whole panel. Swapped as a whole on the Swing thread.
+     */
+    static final class Typography
+    {
+        final BuildPlannerConfig.TextSize size;
+        final BuildPlannerConfig.FontStyle style;
+        final Font text, ui, bold, dialogText, dialogTitle;
+        final int line, control;
+        Typography(BuildPlannerConfig.TextSize size, BuildPlannerConfig.FontStyle style)
+        {
+            this.size = size; this.style = style;
+            int step = size.ordinal(); // 0 small, 1 medium, 2 large, 3 extra large
+            if (style == BuildPlannerConfig.FontStyle.CLEAR) {
+                int px = new int[]{12, 14, 17, 20}[step];
+                text = new Font(Font.SANS_SERIF, Font.PLAIN, px);
+                ui = new Font(Font.SANS_SERIF, Font.PLAIN, px + 1);
+                bold = new Font(Font.SANS_SERIF, Font.BOLD, px + 1);
+                int d = new int[]{14, 16, 19, 22}[step];
+                dialogText = new Font(Font.SANS_SERIF, Font.PLAIN, d);
+                dialogTitle = new Font(Font.SANS_SERIF, Font.BOLD, d + 6);
+            } else {
+                // The game font is drawn for 16 and only really grows at 1.5x (24) and 2x (32); in-between sizes mostly
+                // add spacing. Small keeps 0.1.11's first compact look.
+                float px = new float[]{16, 16, 24, 28}[step];
+                text = step == 0 ? FontManager.getRunescapeSmallFont() : FontManager.getRunescapeFont().deriveFont(px);
+                ui = FontManager.getRunescapeFont().deriveFont(px);
+                bold = FontManager.getRunescapeBoldFont().deriveFont(px);
+                // The game font only gets truly bigger at 1.5x and 2x its 16-point design; sizes in between
+                // add line spacing but barely enlarge the letters. So the update window uses 16, 24 and 32.
+                float d = new float[]{16, 24, 24, 32}[step];
+                dialogText = FontManager.getRunescapeFont().deriveFont(d);
+                dialogTitle = FontManager.getRunescapeBoldFont().deriveFont(d + 8);
+            }
+            line = lineHeight(text);
+            control = Math.max(26, lineHeight(ui) + 10);
+        }
+        /** Large and Extra large: rows of buttons stack so their words are never cut off. */
+        boolean roomy() { return size.ordinal() >= BuildPlannerConfig.TextSize.LARGE.ordinal(); }
+    }
+    private static volatile Typography type = new Typography(BuildPlannerConfig.TextSize.MEDIUM, BuildPlannerConfig.FontStyle.RUNESCAPE);
+    /** Swing thread: applies the settings; build the panel again afterwards so every part picks them up. */
+    static void use(BuildPlannerConfig.TextSize size, BuildPlannerConfig.FontStyle style)
+    {
+        if (size == null) size = BuildPlannerConfig.TextSize.MEDIUM;
+        if (style == null) style = BuildPlannerConfig.FontStyle.RUNESCAPE;
+        type = new Typography(size, style);
+    }
+    static Typography type() { return type; }
+
+    /** Main text: names, details and help. */
+    static Font small() { return type.text; }
+    /** Controls such as tabs and number boxes. */
+    static Font regular() { return type.ui; }
+    /** Titles and the main button. */
+    static Font bold() { return type.bold; }
+    /** Height of one text line, for rows that must fit their text. */
+    static int line() { return type.line; }
+    /** Height (and width) of buttons and other one-line controls. */
+    static int control() { return type.control; }
+    static boolean roomy() { return type.roomy(); }
+    /**
+     * RuneLite's Build Planner panel is 242 pixels wide (225 plus room for a scroll bar). These are the widths left
+     * for a full-width row and for a row inside a card, after padding and the scroll bar.
+     */
+    static final int FULL_WIDTH = 226, CARD_WIDTH = 202;
+    /**
+     * True when the controls fit side by side in the given width. Buttons count their words plus a little padding,
+     * since a button may shrink to its words; everything else counts its preferred width.
+     */
+    static boolean fitsInRow(int available, int gap, JComponent... parts)
+    {
+        int total = gap * Math.max(0, parts.length - 1);
+        for (JComponent c : parts) total += neededWidth(c);
+        return total <= available;
+    }
+    static int neededWidth(JComponent c)
+    {
+        if (c instanceof javax.swing.AbstractButton && ((javax.swing.AbstractButton) c).getText() != null
+            && ((javax.swing.AbstractButton) c).getText().length() > 1)
+            return c.getFontMetrics(c.getFont()).stringWidth(((javax.swing.AbstractButton) c).getText()) + 14;
+        return c.getPreferredSize().width;
+    }
+    static int lineHeight(Font f)
+    {
+        java.awt.image.BufferedImage scratch = new java.awt.image.BufferedImage(1, 1, java.awt.image.BufferedImage.TYPE_INT_ARGB);
+        java.awt.Graphics2D g = scratch.createGraphics();
+        try { return g.getFontMetrics(f).getHeight(); } finally { g.dispose(); }
+    }
 
     static JLabel label(String text, Font font, Color color)
     {
@@ -83,7 +170,7 @@ final class SidebarStyle
         JButton b = button(symbol);
         b.setFont(regular()); b.setForeground(color);
         b.setToolTipText(purpose); b.getAccessibleContext().setAccessibleName(purpose);
-        Dimension size = new Dimension(26, 26);
+        Dimension size = new Dimension(control(), control());
         b.setPreferredSize(size); b.setMinimumSize(size); b.setMaximumSize(size);
         b.setBorder(lined(0, 0));
         return b;
@@ -115,8 +202,8 @@ final class SidebarStyle
         {
             super(new GridLayout(1, labels.length, 0, 0));
             setBorder(BorderFactory.createLineBorder(LINE));
-            setMaximumSize(new Dimension(Integer.MAX_VALUE, 24));
-            setPreferredSize(new Dimension(100, 24));
+            setMaximumSize(new Dimension(Integer.MAX_VALUE, control() - 2));
+            setPreferredSize(new Dimension(100, control() - 2));
             for (String label : labels) {
                 JLabel option = new JLabel(label, SwingConstants.CENTER);
                 option.setName("segment:" + label);
@@ -137,6 +224,30 @@ final class SidebarStyle
             for (int i = 0; i < options.size(); i++) if (options.get(i).getText().equals(value)) at = i;
             int next = Math.max(0, Math.min(options.size() - 1, at + by));
             select(options.get(next).getText());
+        }
+        /**
+         * Long choices such as "Construction" must stay readable in a narrow sidebar: if a word would be cut off
+         * at the chosen text size, this switch alone uses a slightly smaller size that fits.
+         */
+        @Override public void doLayout()
+        {
+            Font font = small();
+            int cell = getWidth() / Math.max(1, options.size()) - 6;
+            if (cell > 0) {
+                java.awt.image.BufferedImage scratch = new java.awt.image.BufferedImage(1, 1, java.awt.image.BufferedImage.TYPE_INT_ARGB);
+                java.awt.Graphics2D g = scratch.createGraphics();
+                try {
+                    while (font.getSize2D() > 10 && widest(g.getFontMetrics(font)) > cell) font = font.deriveFont(font.getSize2D() - 1);
+                } finally { g.dispose(); }
+            }
+            for (JLabel option : options) if (!font.equals(option.getFont())) option.setFont(font);
+            super.doLayout();
+        }
+        private int widest(java.awt.FontMetrics fm)
+        {
+            int w = 0;
+            for (JLabel option : options) w = Math.max(w, fm.stringWidth(option.getText()));
+            return w;
         }
         void onChange(Consumer<String> listener) { listeners.add(listener); }
         String value() { return value; }
@@ -201,7 +312,7 @@ final class SidebarStyle
             value.setBorder(BorderFactory.createCompoundBorder(BorderFactory.createMatteBorder(1, 0, 1, 0, LINE),
                 BorderFactory.createEmptyBorder(0, 6, 0, 6)));
             add(minus, BorderLayout.WEST); add(value, BorderLayout.CENTER); add(plus, BorderLayout.EAST);
-            Dimension size = new Dimension(86, 26);
+            Dimension size = new Dimension(2 * control() + Math.max(36, control() * 3 / 2), control());
             setPreferredSize(size); setMaximumSize(size); setMinimumSize(size);
         }
         void show(int n) { value.setText(Integer.toString(n)); }
@@ -215,8 +326,8 @@ final class SidebarStyle
         JPanel head = new JPanel(new BorderLayout());
         head.setOpaque(false);
         head.setBorder(BorderFactory.createEmptyBorder(7, 8, 7, 8));
-        head.setMaximumSize(new Dimension(Integer.MAX_VALUE, 30));
-        JLabel name = label(title, small(), titleColor);
+        head.setMaximumSize(new Dimension(Integer.MAX_VALUE, Integer.MAX_VALUE));
+        JTextArea name = text(title, small(), titleColor);
         JLabel arrow = label(open ? "▾" : "›", small(), TEXT);
         head.add(name, BorderLayout.CENTER); head.add(arrow, BorderLayout.EAST);
         head.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));

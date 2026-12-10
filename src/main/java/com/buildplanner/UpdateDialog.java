@@ -16,7 +16,10 @@ import javax.swing.*;
 final class UpdateDialog
 {
     static final Color HEADING = new Color(255, 152, 31);
-    private static final int TEXT_WIDTH = 290;
+    // Wide enough for short lines on large, high-resolution screens; RuneLite's fonts at their own sizes.
+    static final int TEXT_WIDTH = 480;
+    /** Text width grows with the Text size setting so lines stay a comfortable length. */
+    static int textWidth() { return Math.round(TEXT_WIDTH * SidebarStyle.type().dialogText.getSize2D() / 18f); }
 
     /**
      * Panel content, separate from the window so it can be rendered and tested headless.
@@ -25,9 +28,9 @@ final class UpdateDialog
     static JPanel content(String title, Announcement announcement, Runnable turnOn, Runnable done)
     {
         JPanel root = new JPanel(new BorderLayout(0, 10));
-        root.setBorder(BorderFactory.createEmptyBorder(12, 14, 12, 14));
+        root.setBorder(BorderFactory.createEmptyBorder(16, 20, 16, 20));
         JLabel heading = new JLabel(title);
-        heading.setFont(heading.getFont().deriveFont(Font.BOLD, 15f));
+        heading.setFont(SidebarStyle.type().dialogTitle);
         heading.setForeground(HEADING);
         root.add(heading, BorderLayout.NORTH);
 
@@ -36,23 +39,23 @@ final class UpdateDialog
         for (Announcement.Section s : announcement.sections) {
             if (!s.heading.isEmpty()) {
                 JLabel h = new JLabel(s.heading.toUpperCase(java.util.Locale.ROOT));
-                h.setFont(h.getFont().deriveFont(Font.BOLD, 11f));
+                h.setFont(SidebarStyle.type().dialogTitle.deriveFont(SidebarStyle.type().dialogText.getSize2D()));
                 h.setForeground(HEADING);
-                h.setBorder(BorderFactory.createEmptyBorder(6, 0, 2, 0));
+                h.setBorder(BorderFactory.createEmptyBorder(10, 0, 4, 0));
                 left(body, h);
             }
             // A bullet starting with "!" is the one thing players must not miss; it is shown in bold.
             for (String b : s.bullets) {
                 boolean key = b.startsWith("!");
                 JLabel line = text("• " + (key ? b.substring(1).strip() : b), true);
-                if (key) line.setFont(line.getFont().deriveFont(Font.BOLD));
+                if (key) line.setFont(SidebarStyle.type().dialogTitle.deriveFont(SidebarStyle.type().dialogText.getSize2D()));
                 left(body, line);
             }
             for (String l : s.lines) left(body, text(l, false));
         }
         root.add(body, BorderLayout.CENTER);
 
-        JPanel buttons = new JPanel(new FlowLayout(FlowLayout.RIGHT, 6, 0));
+        JPanel buttons = new JPanel(new FlowLayout(FlowLayout.RIGHT, 8, 0));
         JButton on = new JButton(turnOn == null ? "Checklist is on" : "Turn on checklist");
         on.setName("updateTurnOn");
         on.setEnabled(turnOn != null);
@@ -60,6 +63,10 @@ final class UpdateDialog
         JButton ok = new JButton("Got it");
         ok.setName("updateGotIt");
         ok.addActionListener(e -> done.run());
+        for (JButton b : new JButton[]{on, ok}) {
+            b.setFont(SidebarStyle.type().dialogText);
+            b.setMargin(new java.awt.Insets(6, 14, 6, 14));
+        }
         buttons.add(on); buttons.add(ok);
         root.add(buttons, BorderLayout.SOUTH);
         return root;
@@ -93,10 +100,10 @@ final class UpdateDialog
 
     private static JLabel text(String s, boolean bullet)
     {
-        String html = "<html><div style='width:" + TEXT_WIDTH + "px'>" + escape(s) + "</div></html>";
+        String html = "<html><div style='width:" + textWidth() + "px'>" + escape(s) + "</div></html>";
         JLabel l = new JLabel(html);
-        l.setFont(l.getFont().deriveFont(Font.PLAIN, 12f));
-        l.setBorder(BorderFactory.createEmptyBorder(1, bullet ? 2 : 0, 2, 0));
+        l.setFont(SidebarStyle.type().dialogText);
+        l.setBorder(BorderFactory.createEmptyBorder(2, bullet ? 2 : 0, 3, 0));
         return l;
     }
     private static void left(JPanel p, JComponent c) { c.setAlignmentX(Component.LEFT_ALIGNMENT); p.add(c); }

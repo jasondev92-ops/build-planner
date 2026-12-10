@@ -72,9 +72,16 @@ public final class BuildPlannerPlugin extends Plugin
     @Subscribe public void onConfigChanged(net.runelite.client.events.ConfigChanged event)
     {
         if (!GROUP.equals(event.getGroup())) return;
+        String key = event.getKey();
         SwingUtilities.invokeLater(() -> {
             refreshChecklist();
-            if ("highlightBank".equals(event.getKey()) && view != null) view.bankHighlightChanged();
+            if ("highlightBank".equals(key) && view != null) view.bankHighlightChanged();
+            if (BuildPlannerConfig.TEXT_SIZE.equals(key) || BuildPlannerConfig.FONT_STYLE.equals(key)) applyTextSettings(true);
+            if (BuildPlannerConfig.SHOW_UPDATE_MESSAGE_NOW.equals(key) && pluginConfig.showUpdateMessageNow()) {
+                // A one-shot switch: untick it, then show the message.
+                config.setConfiguration(GROUP, BuildPlannerConfig.SHOW_UPDATE_MESSAGE_NOW, false);
+                showUpdate();
+            }
         });
     }
     static java.util.Set<Integer> requiredItemIds(Planner planner, Supplies mappings)
@@ -107,6 +114,7 @@ public final class BuildPlannerPlugin extends Plugin
         overlayManager.add(bankOverlay);
         overlayManager.add(checklistOverlay);
         Runnable init = () -> {
+            applyTextSettings(false);
             panel = new PluginPanel(false)
             {
                 private static final long serialVersionUID = 1L;
@@ -125,13 +133,29 @@ public final class BuildPlannerPlugin extends Plugin
     /** EDT only. Shows the one-time update window the first time the sidebar opens after an update. */
     private void showUpdateIfNew()
     {
-        if (!updateNotice.shouldShowOnOpen()) return;
+        if (!pluginConfig.showUpdateMessages() || !updateNotice.shouldShowOnOpen()) return;
         updateNotice.markShown();
+        openUpdateWindow(true);
+    }
+    /** EDT only. Reopens this version's message on request (settings or Info); never changes what was recorded as seen. */
+    private void showUpdate() { openUpdateWindow(false); }
+    private final OneWindow<JDialog> updateWindow = new OneWindow<>(JDialog::isDisplayable, JDialog::toFront);
+    private void openUpdateWindow(boolean automatic)
+    {
+        updateWindow.open(() -> makeUpdateWindow(automatic));
+    }
+    static Runnable onUpdateClosed(boolean automatic, UpdateNotice notice) { return automatic ? notice::acknowledge : () -> { }; }
+    private JDialog makeUpdateWindow(boolean automatic)
+    {
         String title = Announcement.title(config.getConfiguration(GROUP, LAST_SEEN_VERSION),
             config.getConfiguration(GROUP, STATE) != null, ReleaseInfo.version());
         Runnable turnOn = pluginConfig.showChecklist() ? null
             : () -> config.setConfiguration(GROUP, BuildPlannerConfig.SHOW_CHECKLIST, true);
-        UpdateDialog.show(panel, title, Announcement.load(), turnOn, updateNotice::acknowledge);
+        // Beside the sidebar when it is open, otherwise in the middle of the game window.
+        java.awt.Component near = panel != null && panel.isShowing() ? panel : client.getCanvas();
+        // Only the automatic message records the version as seen; reopening it by hand changes nothing.
+        Runnable closed = onUpdateClosed(automatic, updateNotice);
+        return UpdateDialog.show(near, title, Announcement.load(), turnOn, closed);
     }
 
     @Subscribe public void onProfileChanged(ProfileChanged event)
@@ -139,9 +163,20 @@ public final class BuildPlannerPlugin extends Plugin
         updateNotice.profileChanged();
         SwingUtilities.invokeLater(() -> {
             if (panel == null) return;
+            applyTextSettings(false); // each RuneLite profile has its own Text size and Font
             try { mount(catalogue); }
             catch (RuntimeException failure) { showRecovery(catalogue); }
         });
+    }
+
+    /** EDT only. Uses the Text size and Font settings; rebuilds the open sidebar so it picks them up. */
+    private void applyTextSettings(boolean rebuild)
+    {
+        SidebarStyle.use(pluginConfig.textSize(), pluginConfig.fontStyle());
+        if (!rebuild || panel == null || view == null) return;
+        int tab = view.selectedTab();
+        try { mount(catalogue); view.selectTab(tab); }
+        catch (RuntimeException failure) { showRecovery(catalogue); }
     }
 
     private void mount(Catalogue catalogue)
@@ -154,6 +189,7 @@ public final class BuildPlannerPlugin extends Plugin
             (recipe, ready) -> loadItemImage(recipe.iconItemId, ready),
             this::loadItemImage);
         view.bankHighlight(pluginConfig::highlightBank, on -> config.setConfiguration(GROUP, "highlightBank", on));
+        view.onShowUpdate(this::showUpdate);
         publishPlan(planner);
         view.updateLevels(construction, sailing);
         view.updateSupplies(snapshot);
@@ -219,7 +255,8 @@ public final class BuildPlannerPlugin extends Plugin
     }
     @Subscribe public void onGameStateChanged(net.runelite.api.events.GameStateChanged event)
     {
-        if (event.getGameState()==net.runelite.api.GameState.LOGGED_IN && updateNotice.shouldMentionInChat()) {
+        if (event.getGameState()==net.runelite.api.GameState.LOGGED_IN && pluginConfig.showUpdateMessages()
+            && updateNotice.shouldMentionInChat()) {
             updateNotice.markMentionedInChat();
             chatMessages.queue(net.runelite.client.chat.QueuedMessage.builder()
                 .type(net.runelite.api.ChatMessageType.GAMEMESSAGE)

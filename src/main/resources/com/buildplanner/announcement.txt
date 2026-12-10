@@ -2,7 +2,7 @@
 - A cleaner sidebar with item pictures everywhere and search on top.
 - Plan: change amounts with − and +, press Mark built when done. Upgrades say which step to build first.
 - List: a progress bar and colours that match the on-screen checklist, plus Show in bank.
-- Info: short help topics you can open one at a time.
+- Bigger text. In Build Planner's settings under Text and display, pick a Text size from Small to Extra large, or the plain Clear font.
 - !Haven't tried the on-screen checklist? It's off by default. Click Turn on checklist below.
 # Coming next
 - XP planning: see the Construction XP for each build and how far your project takes your level.

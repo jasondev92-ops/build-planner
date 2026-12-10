@@ -5,6 +5,9 @@
 • Plan: one tidy card per build. Change the amount with − and +, press Mark built when you're done, or ✕ to remove it. Upgrades say which step to build first. Built cards fold away.
 • List: a progress bar and green / yellow / red amounts that match the on-screen checklist, Copy list, and Show in bank.
 • Info: What's new first, then short help topics you can open one at a time.
+• Easier to read: text is bigger by default. In Build Planner's settings under Text and display, choose a Text size (Small, Medium, Large or Extra large) and a Font (the RuneScape font or a plain Clear one). Buttons stack at large sizes so nothing is cut off.
+• Keyboard: Tab to the tabs or a switch (orange outline), then use the arrow keys.
+• Update messages can be turned off in settings, or opened again with See the update message in Info.
 • Your projects, counts and settings carry over unchanged.
 
 Previously in 0.1.10

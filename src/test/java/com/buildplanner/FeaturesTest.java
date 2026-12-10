@@ -434,7 +434,7 @@ public class FeaturesTest
             assertTrue(news.contains("What's new in "+ReleaseInfo.version()));
             assertTrue(news.contains("Earlier versions"));
             for(String[] topic:PlannerView.HELP) assertNotNull(topic[0],named(v,"foldout:"+topic[0]));
-            assertTrue(clickButton(v,"Suggestions & bug reports"));
+            ((javax.swing.JButton)named(v,"feedback")).doClick();
             assertEquals(ReleaseInfo.feedbackUrl(),links.get(0));
             assertEquals(3,v.selectedTab());
         });
@@ -497,6 +497,89 @@ public class FeaturesTest
         Object name=c.getInputMap(javax.swing.JComponent.WHEN_FOCUSED).get(javax.swing.KeyStroke.getKeyStroke(key));
         assertNotNull(key,name);
         c.getActionMap().get(name).actionPerformed(new java.awt.event.ActionEvent(c,0,key));
+    }
+
+
+    @Test public void everyTextSizeAndFontFitsTheSidebar() throws Exception
+    {
+        SwingUtilities.invokeAndWait(() -> {
+            try {
+                for (BuildPlannerConfig.FontStyle style : BuildPlannerConfig.FontStyle.values())
+                    for (BuildPlannerConfig.TextSize size : BuildPlannerConfig.TextSize.values()) {
+                        SidebarStyle.use(size, style);
+                        Planner p=Planner.fresh(catalogue);p.add("gilded-altar",1,false);p.add("table-armour-stand",2,false);
+                        p.add("mahogany-cargo-hold",1,false);p.add("oak-chair",1,false);p.complete(p.current().entries.get(3),true);
+                        PlannerView v=new PlannerView(gson,catalogue,p,()->{},s->{});
+                        v.bankHighlight(()->false,on->{});v.onShowUpdate(()->{});
+                        v.searchFor("Mahogany cargo hold");v.updateLevels(53,58);
+                        v.setSize(242,1400);
+                        for(int tab=0;tab<4;tab++){
+                            v.selectTab(tab);PreviewRenderer.layout(v);PreviewRenderer.layout(v);
+                            assertNothingCutOff(v,size+" "+style+" tab "+tab);
+                        }
+                    }
+            } finally { SidebarStyle.use(BuildPlannerConfig.TextSize.MEDIUM, BuildPlannerConfig.FontStyle.RUNESCAPE); }
+        });
+    }
+    /** No visible button or plain label is narrower than its words, and nothing runs past its parent's right edge. */
+    private static void assertNothingCutOff(java.awt.Component c,String where)
+    {
+        if(!c.isVisible()||c instanceof javax.swing.JComboBox||c instanceof javax.swing.JList||c instanceof javax.swing.JScrollBar)return;
+        if(c.getParent()!=null&&c.getWidth()>0&&!(c.getParent() instanceof javax.swing.JViewport))
+            assertTrue(where+": "+describe(c)+" runs past its parent",c.getX()+c.getWidth()<=c.getParent().getWidth()+1);
+        String text=c instanceof javax.swing.AbstractButton?((javax.swing.AbstractButton)c).getText()
+            :c instanceof javax.swing.JLabel?((javax.swing.JLabel)c).getText():null;
+        if(text!=null&&text.length()>1&&!text.startsWith("<html>")&&c.getWidth()>0){
+            int needed=c.getFontMetrics(c.getFont()).stringWidth(text);
+            java.awt.Insets in=((javax.swing.JComponent)c).getInsets();
+            assertTrue(where+": \""+text+"\" is cut off ("+c.getWidth()+" < "+(needed+in.left+in.right)+")",
+                c.getWidth()+2>=needed+in.left+in.right);
+        }
+        if(c instanceof java.awt.Container)for(java.awt.Component k:((java.awt.Container)c).getComponents())assertNothingCutOff(k,where);
+    }
+    private static String describe(java.awt.Component c){return c.getClass().getSimpleName()+(c.getName()==null?"":" "+c.getName());}
+    @Test public void displayAndUpdateSettingsHaveSafeDefaultsAndStableKeys() throws Exception
+    {
+        BuildPlannerConfig d=new BuildPlannerConfig(){};
+        assertEquals(BuildPlannerConfig.TextSize.MEDIUM,d.textSize());
+        assertEquals(BuildPlannerConfig.FontStyle.RUNESCAPE,d.fontStyle());
+        assertTrue(d.showUpdateMessages());assertFalse(d.showUpdateMessageNow());
+        for(String key:new String[]{"textSize","fontStyle","showUpdateMessages","showUpdateMessageNow"})
+            assertNotNull(key,java.util.Arrays.stream(BuildPlannerConfig.class.getMethods())
+                .map(m->m.getAnnotation(net.runelite.client.config.ConfigItem.class)).filter(java.util.Objects::nonNull)
+                .filter(a->a.keyName().equals(key)).findFirst().orElse(null));
+        assertEquals("Extra large",BuildPlannerConfig.TextSize.EXTRA_LARGE.toString());
+        assertEquals("Clear (plain)",BuildPlannerConfig.FontStyle.CLEAR.toString());
+    }
+    @Test public void textSizesGrowAndClearIsAPlainFont() throws Exception
+    {
+        try {
+            int last=0;
+            for(BuildPlannerConfig.TextSize size:BuildPlannerConfig.TextSize.values()){
+                SidebarStyle.use(size,BuildPlannerConfig.FontStyle.RUNESCAPE);
+                assertTrue(size+" is bigger than the size before it",SidebarStyle.line()>last);last=SidebarStyle.line();
+            }
+            SidebarStyle.use(BuildPlannerConfig.TextSize.SMALL,BuildPlannerConfig.FontStyle.RUNESCAPE);int small=SidebarStyle.line();
+            SidebarStyle.use(BuildPlannerConfig.TextSize.MEDIUM,BuildPlannerConfig.FontStyle.RUNESCAPE);
+            assertTrue("Medium (the new default) is larger than 0.1.11's first look",SidebarStyle.line()>small);
+            SidebarStyle.use(BuildPlannerConfig.TextSize.MEDIUM,BuildPlannerConfig.FontStyle.CLEAR);
+            assertFalse(SidebarStyle.small().getFamily().startsWith("RuneScape"));
+            SwingUtilities.invokeAndWait(() -> {
+                PlannerView v=new PlannerView(gson,catalogue,Planner.fresh(catalogue),()->{},s->{});
+                assertEquals("The panel is built with the chosen font",SidebarStyle.regular(),named(v,"tab:Find").getFont());
+            });
+        } finally { SidebarStyle.use(BuildPlannerConfig.TextSize.MEDIUM, BuildPlannerConfig.FontStyle.RUNESCAPE); }
+    }
+    @Test public void infoButtonReopensTheUpdateMessage() throws Exception
+    {
+        SwingUtilities.invokeAndWait(() -> {
+            PlannerView v=new PlannerView(gson,catalogue,Planner.fresh(catalogue),()->{},s->{});
+            assertFalse("Hidden until the plugin connects it",named(v,"seeUpdateMessage").isVisible());
+            int[] shown={0};v.onShowUpdate(()->shown[0]++);
+            assertTrue(named(v,"seeUpdateMessage").isVisible());
+            ((javax.swing.JButton)named(v,"seeUpdateMessage")).doClick();
+            assertEquals(1,shown[0]);
+        });
     }
 
 }
